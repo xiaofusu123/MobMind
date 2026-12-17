@@ -38,6 +38,7 @@
 - 僵尸类：仅成人；排除 `isUnderWaterConverting()`；`ZombieVillager.isConverting()` 时释放；`Drowned` 要求原版 `okTarget(target)`；`ZombifiedPiglin` 要求 `isAngryAt(target)`。鸡骑士/僵尸马骑兵/僵尸鹦鹉螺骑兵等乘骑状态由公共门槛排除。
 - 骷髅类：要求地面 `GroundPathNavigation`；`Skeleton` 排除 `isFreezeConverting()`；`skeleton`/`stray`/`bogged`/`parched` 要求主手 `BowItem`；`wither_skeleton` 按 `reassessWeaponGoal` 的持弓判定选择近战，持弓时释放回原版。
 - 释放时保留目标/愤怒/转换/骑乘等原版状态；`BreakDoorGoal`、`RestrictSunGoal`、`DrownedSwimUpGoal` 等不设 Flag 的 Goal 继续运行。目标快照、Flag 守护与冷却保守重置仍由通用基座处理。
+- 当目标是创造/旁观玩家时，候选扫描与释放路径都会执行 `setTarget(null)` 清除该已失效目标；这不选择新目标，只避免 Brain 快照恢复、原版警报或增援直接写入的目标在没有运行中 `TargetGoal` 时继续停留。
 - 有移动叠加的档案在激活时把 `Mob.moveControl` 替换为 `OverlayMoveControl`，释放时若仍是本模组包装器则恢复原实例；自定义 MoveControl 子类（如溺尸）不安装叠加，原运动语义保留。
 
 ## 3. 僵尸类驱动
@@ -122,3 +123,12 @@
 - 设计文档中的原版数值、保留项与禁止项均按方案执行；本记录说明代码落点与当前验证状态。
 - 前置批已补齐：按玩家距离的完整/降级细节层、MoveControl 包装与移动叠加基座、僵尸 Boids、原版首领随行、Native PathService 与骷髅有界视线站位。
 - 僵尸/骷髅方案未要求组织协同与 Retreat；当前未建立 TeamBlackboard 角色/目标情报与自定义 Layered 后端。村庄移动与海龟蛋 Goal 在无目标时由原版运行，在有攻击目标时被更高优先级攻击/长矛 Goal 阻塞，故没有单独接入 Brain 驱动。
+
+## 8. 游戏内测试反馈（2026-12-18）
+
+| 项目 | 内容 |
+| --- | --- |
+| 反馈 | 僵尸在玩家切换到创造模式后仍保持仇恨。 |
+| 源码核对 | 创造/旁观玩家不满足 `canBeSeenAsEnemy()`，运行中的 `TargetGoal` 会因此停止并调用 `setTarget(null)`；但目标也可能来自 Brain 快照恢复、`HurtByTargetGoal.alertOthers` 或增援的直接 `setTarget`，在没有运行中 `TargetGoal` 时不会自动清空；此前的 Brain 释放路径本身也不清目标。 |
+| 处理 | `ActivationEngine` 在每 tick 的候选扫描与 Brain 释放路径中检查当前目标，若为创造/旁观玩家则调用 `setTarget(null)`。该清理只移除已失效玩家目标，不选择或传播新目标。 |
+| 验收 | 生存模式吸引僵尸后切换到创造模式，僵尸应释放 Brain 并清除目标；切回生存模式后由原版目标选择器重新决定是否索敌。 |

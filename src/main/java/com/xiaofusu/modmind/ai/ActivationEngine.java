@@ -125,6 +125,14 @@ public final class ActivationEngine {
                 .comparingDouble((Mob mob) -> nearestPlayerDistanceSq(level, mob))
                 .thenComparingInt(Entity::getId));
 
+        // A creative/spectator player is never a valid combat target. Clearing
+        // such a target here also covers targets that were restored from a
+        // snapshot or set by vanilla alerts/reinforcements without a running
+        // target Goal, which would otherwise be able to outlive the switch.
+        for (Mob mob : ordered) {
+            clearInvalidPlayerTarget(mob);
+        }
+
         int cap = MobMindConfig.MAX_ACTIVE_AGENTS_PER_LEVEL.getAsInt();
         for (Mob mob : ordered) {
             if (state.agents.size() >= cap) {
@@ -232,6 +240,7 @@ public final class ActivationEngine {
         agent.active = false;
         state.agents.remove(agent.mob);
         Mob mob = agent.mob;
+        clearInvalidPlayerTarget(mob);
 
         agent.stopDrivers();
         mob.goalSelector.removeGoal(agent.host);
@@ -298,6 +307,22 @@ public final class ActivationEngine {
         }
 
         return !(target instanceof Player player && (player.isCreative() || player.isSpectator()));
+    }
+
+    /**
+     * Drop a target that vanilla combat rules no longer allow. This does not
+     * select or propagate a target; it only removes an invalid creative or
+     * spectator player so restored/alerted targets cannot stay sticky.
+     */
+    private static void clearInvalidPlayerTarget(@Nullable Mob mob) {
+        if (mob == null) {
+            return;
+        }
+
+        LivingEntity target = mob.getTarget();
+        if (target instanceof Player player && (player.isCreative() || player.isSpectator())) {
+            mob.setTarget(null);
+        }
     }
 
     /**
