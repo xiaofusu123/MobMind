@@ -2,10 +2,13 @@ package com.xiaofusu.modmind.event;
 
 import com.xiaofusu.modmind.MobMind;
 import com.xiaofusu.modmind.ai.ActivationEngine;
+import com.xiaofusu.modmind.ai.goal.WitchTargeting;
+import com.xiaofusu.modmind.ai.role.RaidRoleService;
 import com.xiaofusu.modmind.nativeai.NativeBrainManager;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Witch;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -23,6 +26,9 @@ public final class MobMindEvents {
         if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof Mob mob) {
             ActivationEngine.onMobJoin(level, mob);
             NativeBrainManager.onMobJoin(level, mob);
+            if (mob instanceof Witch witch) {
+                WitchTargeting.install(witch);
+            }
         }
     }
 
@@ -38,6 +44,7 @@ public final class MobMindEvents {
     public static void onLevelTick(LevelTickEvent.Pre event) {
         if (event.getLevel() instanceof ServerLevel level) {
             ActivationEngine.onLevelTick(level);
+            RaidRoleService.onLevelTick(level);
             NativeBrainManager.onLevelTick(level);
         }
     }
@@ -46,6 +53,7 @@ public final class MobMindEvents {
     public static void onLevelUnload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel level) {
             ActivationEngine.onLevelUnload(level);
+            RaidRoleService.onLevelUnload(level);
             NativeBrainManager.onLevelUnload(level);
         }
     }

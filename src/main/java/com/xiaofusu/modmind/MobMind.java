@@ -1,5 +1,7 @@
 package com.xiaofusu.modmind;
 
+import java.util.Arrays;
+
 import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;
@@ -11,6 +13,8 @@ import net.neoforged.fml.ModContainer;
 import com.xiaofusu.modmind.ai.MobProfiles;
 import com.xiaofusu.modmind.nativeai.NativeBrainProfiles;
 
+import net.minecraft.world.entity.raid.Raid;
+
 // The value here should match an entry in the META-INF/neoforge.mods.toml file
 @Mod(MobMind.MODID)
 public class MobMind {
@@ -21,5 +25,6 @@ public class MobMind {
         modContainer.registerConfig(ModConfig.Type.SERVER, MobMindConfig.SPEC);
         MobProfiles.bootstrap();
         NativeBrainProfiles.bootstrap();
+        LOGGER.debug("Raid.RaiderType values: {}", Arrays.toString(Raid.RaiderType.values()));
     }
 }

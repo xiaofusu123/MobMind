@@ -355,6 +355,20 @@ public final class ActivationEngine {
     }
 
     /**
+     * Read-only query used by narrow per-profile policies (for example the
+     * Witch deterministic drink selection) that must know whether a Brain
+     * currently owns the entity.
+     */
+    public static boolean isActive(Mob mob) {
+        if (!(mob.level() instanceof ServerLevel level)) {
+            return false;
+        }
+
+        LevelState state = LEVELS.get(level);
+        return state != null && state.agents.containsKey(mob);
+    }
+
+    /**
      * Before the entity tick, Mob.serverAiStep uses the next tickCount. The
      * vanilla selector runs fully only when (tickCount + id) is even, or on the
      * very first two ticks.

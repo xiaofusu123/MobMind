@@ -3,7 +3,8 @@
   "package": "com.xiaofusu.modmind.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "MobServerAiStepMixin"
+    "MobServerAiStepMixin",
+    "WitchDrinkMixin"
   ],
   "injectors": {
     "defaultRequire": 1

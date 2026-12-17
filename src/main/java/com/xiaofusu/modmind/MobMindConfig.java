@@ -29,6 +29,27 @@ public final class MobMindConfig {
     public static final ModConfigSpec.BooleanValue ENABLE_SKELETON = BUILDER
             .comment("Enable the Skeleton-family combat profile (skeleton, stray, bogged, parched, wither skeleton).")
             .define("enableSkeleton", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_PILLAGER = BUILDER
+            .comment("Enable the Pillager crossbow combat profile.")
+            .define("enablePillager", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_VINDICATOR = BUILDER
+            .comment("Enable the Vindicator melee and raid door profile.")
+            .define("enableVindicator", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_EVOKER = BUILDER
+            .comment("Enable the Evoker movement and casting profile.")
+            .define("enableEvoker", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_ILLUSIONER = BUILDER
+            .comment("Enable the Illusioner casting and bow profile.")
+            .define("enableIllusioner", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_RAVAGER = BUILDER
+            .comment("Enable the Ravager heavy melee profile.")
+            .define("enableRavager", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_WITCH = BUILDER
+            .comment("Enable the Witch throw, self-drink and healing-target profile.")
+            .define("enableWitch", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_RAID_ROLES = BUILDER
+            .comment("Enable read-only raid role groups (raid + wave + shared target) for eligible raiders.")
+            .define("enableRaidRoles", true);
     public static final ModConfigSpec.IntValue ACTIVATION_RADIUS = BUILDER
             .comment("Activation radius in blocks (degraded detail layer boundary). Release adds a 25% hysteresis margin.")
             .defineInRange("activationRadius", 32, 8, 128);

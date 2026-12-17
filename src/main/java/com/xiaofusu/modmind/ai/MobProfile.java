@@ -2,6 +2,8 @@ package com.xiaofusu.modmind.ai;
 
 import java.util.List;
 
+import com.xiaofusu.modmind.ai.role.RaidRoleKind;
+
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import org.jspecify.annotations.Nullable;
@@ -37,6 +39,22 @@ public interface MobProfile {
      */
     default List<MovementOverlay> createOverlays(Mob mob) {
         return List.of();
+    }
+
+    /**
+     * Raid organisation roles this profile allows. An empty list means the
+     * profile never participates in the raid role layer.
+     */
+    default List<RaidRoleKind> allowedRaidRoles(Mob mob) {
+        return List.of();
+    }
+
+    /**
+     * Deterministic role plan for one member of a raid role group. The
+     * returned kind must also be present in {@link #allowedRaidRoles(Mob)}.
+     */
+    default @Nullable RaidRoleKind chooseRaidRole(Mob mob, int orderIndex, int groupSize) {
+        return null;
     }
 
     /**
