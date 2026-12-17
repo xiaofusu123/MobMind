@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
-| 当前实现 | 末地与下界首轮已实现，见[末地与下界实现记录](implementation/end-and-nether.md) |
+| 当前实现 | 末地与下界首轮、主世界僵尸类与骷髅类已实现（含完整/降级细节层、MoveControl 叠加、僵尸 Boids/首领随行、Native PathService 与骷髅视线站位），见[末地与下界实现记录](implementation/end-and-nether.md)与[主世界僵尸与骷髅实现记录](implementation/overworld-zombie-skeleton.md) |
 | 范围 | 41 个敌对类均有专项文档或保持原版结论（39 个非 Boss；2 个 Boss 保持原版）；变种在所属种族内；组合怪物与事件单列；详见[覆盖矩阵](plans/coverage.md) |
 | 目录分类 | 专项方案用文件夹分类：`plans/overworld/`（主世界）、`plans/nether/`（下界）、`plans/end/`（末地）、`plans/boss/`（Boss）、`plans/composite/`（组合怪物）、`plans/events/`（事件） |
 | 实现记录 | [implementation/end-and-nether.md](implementation/end-and-nether.md)（当前代码边界、已验证内容与遗留项） |
@@ -21,6 +21,7 @@
 | 位置 | 内容 |
 | --- | --- |
 | [implementation/end-and-nether.md](implementation/end-and-nether.md) | 末地与下界首轮实现：代码边界、源码审计、驱动、访问器与验证状态 |
+| [implementation/overworld-zombie-skeleton.md](implementation/overworld-zombie-skeleton.md) | 主世界僵尸与骷髅实现：档案、驱动、激活/释放、访问器、验证与未启用项 |
 | [architecture/mob-ai.md](architecture/mob-ai.md) | 原版基线、源码约束、总体架构、控制层、寻路服务、协同框架、扩展点、性能与验收框架 |
 | `plans/overworld/` | 主世界种族：掠夺者、卫道士、唤魔者、幻术师、女巫、劫掠兽、蜘蛛、蠹虫、守卫者、苦力怕、幻翼、恼鬼、旋风人、监守者、嘎枝、僵尸、骷髅、史莱姆、巨人 |
 | `plans/nether/` | 下界种族：猪灵、疣猪兽、烈焰人、恶魂 |
