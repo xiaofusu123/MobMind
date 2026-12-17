@@ -23,12 +23,36 @@ public final class MobMindConfig {
     public static final ModConfigSpec.BooleanValue ENABLE_GHAST = BUILDER
             .comment("Enable the Ghast flight and look profile.")
             .define("enableGhast", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_ZOMBIE = BUILDER
+            .comment("Enable the Zombie-family combat profile (zombie, husk, drowned, zombie villager, zombified piglin).")
+            .define("enableZombie", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_SKELETON = BUILDER
+            .comment("Enable the Skeleton-family combat profile (skeleton, stray, bogged, parched, wither skeleton).")
+            .define("enableSkeleton", true);
     public static final ModConfigSpec.IntValue ACTIVATION_RADIUS = BUILDER
-            .comment("Activation radius in blocks. Release adds a 25% hysteresis margin.")
+            .comment("Activation radius in blocks (degraded detail layer boundary). Release adds a 25% hysteresis margin.")
             .defineInRange("activationRadius", 32, 8, 128);
+    public static final ModConfigSpec.IntValue FULL_DETAIL_RADIUS = BUILDER
+            .comment("Full detail layer radius in blocks. Boids and zombie leader following only run inside this radius.")
+            .defineInRange("fullDetailRadius", 16, 4, 64);
     public static final ModConfigSpec.IntValue MAX_ACTIVE_AGENTS_PER_LEVEL = BUILDER
             .comment("Maximum active TacticalBrain agents in one level.")
             .defineInRange("maxActiveAgentsPerLevel", 64, 1, 512);
+    public static final ModConfigSpec.BooleanValue ENABLE_ZOMBIE_BOIDS = BUILDER
+            .comment("Enable bounded separation for active adult zombie, husk and zombie villager agents in the full detail layer.")
+            .define("enableZombieBoids", true);
+    public static final ModConfigSpec.IntValue BOIDS_MAX_NEIGHBORS = BUILDER
+            .comment("Maximum same-profile active neighbors inspected by zombie Boids.")
+            .defineInRange("boidsMaxNeighbors", 6, 1, 16);
+    public static final ModConfigSpec.DoubleValue BOIDS_STRENGTH = BUILDER
+            .comment("Maximum horizontal separation added to velocity per tick by zombie Boids.")
+            .defineInRange("boidsStrength", 0.02D, 0.0D, 0.1D);
+    public static final ModConfigSpec.BooleanValue ENABLE_ZOMBIE_LEADER_FOLLOW = BUILDER
+            .comment("Enable bounded movement anchoring toward an existing vanilla zombie leader in the full detail layer.")
+            .define("enableZombieLeaderFollow", true);
+    public static final ModConfigSpec.DoubleValue ZOMBIE_LEADER_FOLLOW_STRENGTH = BUILDER
+            .comment("Maximum horizontal pull toward the existing zombie leader per tick.")
+            .defineInRange("zombieLeaderFollowStrength", 0.02D, 0.0D, 0.1D);
 
     public static final ModConfigSpec.BooleanValue ENABLE_NATIVE_READ_ONLY_CONTEXT = BUILDER
             .comment("Maintain read-only native-Brain context for Piglin, Piglin Brute, Hoglin and Zoglin.")

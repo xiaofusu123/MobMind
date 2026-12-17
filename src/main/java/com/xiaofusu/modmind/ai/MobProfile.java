@@ -31,6 +31,15 @@ public interface MobProfile {
     List<MechanicsDriver> createDrivers(Mob mob);
 
     /**
+     * Create post-MoveControl movement overlays (for example Zombie Boids or
+     * the zombie leader anchor). Overlays must also check the detail layer and
+     * their own configuration on every application.
+     */
+    default List<MovementOverlay> createOverlays(Mob mob) {
+        return List.of();
+    }
+
+    /**
      * Restoring a target that an old Goal cleared is only allowed when the
      * snapshot is still a legal target for this profile.
      */

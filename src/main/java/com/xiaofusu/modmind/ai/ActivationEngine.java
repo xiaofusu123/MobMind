@@ -172,8 +172,10 @@ public final class ActivationEngine {
         LivingEntity targetSnapshot = mob.getTarget();
 
         List<MechanicsDriver> drivers;
+        List<MovementOverlay> overlays;
         try {
             drivers = profile.createDrivers(mob);
+            overlays = profile.createOverlays(mob);
         } catch (RuntimeException exception) {
             MobMind.LOGGER.error(
                     "MobMind failed to create drivers for {} ({})",
@@ -189,6 +191,7 @@ public final class ActivationEngine {
                     mob,
                     profile,
                     drivers,
+                    overlays,
                     flagSnapshot,
                     hadRunningControlGoal,
                     targetSnapshot);
@@ -196,6 +199,7 @@ public final class ActivationEngine {
             agent.host = host;
             mob.goalSelector.addGoal(0, host);
             state.agents.put(mob, agent);
+            agent.installMoveControlOverlay();
             enforceFlags(mob);
             MobMind.LOGGER.debug(
                     "MobMind activated {} ({}) with {} driver(s)",
@@ -206,7 +210,12 @@ public final class ActivationEngine {
             if (host != null) {
                 mob.goalSelector.removeGoal(host);
             }
-            state.agents.remove(mob);
+            // Best effort: if the overlay wrapper was already installed, put
+            // the original MoveControl back before giving up.
+            BrainAgent failedAgent = state.agents.remove(mob);
+            if (failedAgent != null) {
+                failedAgent.restoreMoveControlOverlay();
+            }
             MobMind.LOGGER.error(
                     "MobMind activation failed for {} ({})",
                     mob.getType(),
@@ -226,6 +235,7 @@ public final class ActivationEngine {
 
         agent.stopDrivers();
         mob.goalSelector.removeGoal(agent.host);
+        agent.restoreMoveControlOverlay();
         if (!mob.isPassenger()) {
             mob.getNavigation().stop();
         }
@@ -288,6 +298,35 @@ public final class ActivationEngine {
         }
 
         return !(target instanceof Player player && (player.isCreative() || player.isSpectator()));
+    }
+
+    /**
+     * Full detail layer: within the configured full radius of the nearest
+     * player. This is also used for leaders that do not currently have an
+     * active Brain agent, so it intentionally does not require an agent entry.
+     */
+    public static boolean isFullDetail(Mob mob) {
+        if (!(mob.level() instanceof ServerLevel level)) {
+            return false;
+        }
+
+        int fullRadius = Math.min(
+                MobMindConfig.FULL_DETAIL_RADIUS.getAsInt(),
+                MobMindConfig.ACTIVATION_RADIUS.getAsInt());
+        return nearestPlayerDistanceSq(level, mob) <= (double)fullRadius * fullRadius;
+    }
+
+    /**
+     * Read-only snapshot of active agents in one level, used by Boids for
+     * same-profile neighbor lookup instead of a world entity query.
+     */
+    public static List<Mob> activeMobs(ServerLevel level) {
+        LevelState state = LEVELS.get(level);
+        if (state == null || state.agents.isEmpty()) {
+            return List.of();
+        }
+
+        return List.copyOf(state.agents.keySet());
     }
 
     /**
