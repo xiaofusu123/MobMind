@@ -6,23 +6,21 @@
 | 当前实现 | 末地与下界首轮已实现，见[末地与下界实现记录](implementation/end-and-nether.md) |
 | 范围 | 41 个敌对类均有专项文档或保持原版结论（39 个非 Boss；2 个 Boss 保持原版）；变种在所属种族内；组合怪物与事件单列；详见[覆盖矩阵](plans/coverage.md) |
 | 目录分类 | 专项方案用文件夹分类：`plans/overworld/`（主世界）、`plans/nether/`（下界）、`plans/end/`（末地）、`plans/boss/`（Boss）、`plans/composite/`（组合怪物）、`plans/events/`（事件） |
-| 交接 | [architecture/handoff.md](architecture/handoff.md)（当前状态、关键决策与实现前待验证项） |
+| 实现记录 | [implementation/end-and-nether.md](implementation/end-and-nether.md)（当前代码边界、已验证内容与遗留项） |
 | 约束 | 方案文档只做设计决策；代码状态与实现记录单独维护 |
 
 ## 阅读顺序
 
-1. [交接文档](architecture/handoff.md)：当前状态、关键决策与实现前待验证项。
-2. [怪物 AI 架构](architecture/mob-ai.md)：系统怎么搭、边界在哪、什么必须保留。
-3. [专项方案索引](plans/README.md)：按维度、组合与事件分类的目录、共同约束、首领关系与目标传播清单。
-4. [敌对生物覆盖矩阵](plans/coverage.md)：全部敌对类的覆盖范围与结论。
-5. 按维度、组合或事件进入对应文件夹阅读专项文档。
+1. [怪物 AI 架构](architecture/mob-ai.md)：系统怎么搭、边界在哪、什么必须保留。
+2. [专项方案索引](plans/README.md)：按维度、组合与事件分类的目录、共同约束、首领关系与目标传播清单。
+3. [敌对生物覆盖矩阵](plans/coverage.md)：全部敌对类的覆盖范围与结论。
+4. 按维度、组合或事件进入对应文件夹阅读专项文档。
 
 ## 文档结构
 
 | 位置 | 内容 |
 | --- | --- |
 | [implementation/end-and-nether.md](implementation/end-and-nether.md) | 末地与下界首轮实现：代码边界、源码审计、驱动、访问器与验证状态 |
-| [architecture/handoff.md](architecture/handoff.md) | 当前状态、关键决策、源码核对要点、硬约束与实现前待验证项 |
 | [architecture/mob-ai.md](architecture/mob-ai.md) | 原版基线、源码约束、总体架构、控制层、寻路服务、协同框架、扩展点、性能与验收框架 |
 | `plans/overworld/` | 主世界种族：掠夺者、卫道士、唤魔者、幻术师、女巫、劫掠兽、蜘蛛、蠹虫、守卫者、苦力怕、幻翼、恼鬼、旋风人、监守者、嘎枝、僵尸、骷髅、史莱姆、巨人 |
 | `plans/nether/` | 下界种族：猪灵、疣猪兽、烈焰人、恶魂 |
@@ -35,7 +33,6 @@
 
 | 文档 | 负责内容 | 不负责内容 |
 | --- | --- | --- |
-| [architecture/handoff.md](architecture/handoff.md) | 当前状态、关键决策、实现前待验证项与交接 | 长期架构原理与战术细节 |
 | [architecture/mob-ai.md](architecture/mob-ai.md) | 原版基线、源码约束、总体架构、控制层、寻路服务、协同框架、扩展点、性能与验收框架 | 某个怪物或事件的战术细节、参数和专项测试 |
 | [plans/README.md](plans/README.md) | 专项文档索引（按维度/Boss/组合/事件）、共同约束、首领关系与目标传播清单、共享参数 | 架构原理 |
 | `plans/` 下的种族/Boss/事件文档 | 该对象的优化结论、原版机制与约束、优化内容或保持原版理由、保留项与禁止项、机制驱动、参数和验收 | 核心架构改动 |

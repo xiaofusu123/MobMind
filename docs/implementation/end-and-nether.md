@@ -117,4 +117,4 @@
 | 反馈 | 恶魂在目标与自身高度差较大时难以索敌，表现为“得要同一水平面才能索到敌”。 |
 | 源码核对 | 1.21.11 的 `Ghast.registerGoals()` 中，`targetSelector` 只有 `NearestAttackableTargetGoal<Player>`，过滤条件为 `Math.abs(target.getY() - this.getY()) <= 4.0`。该条件在首次索敌时生效；`TargetGoal.canContinueToUse()` 之后不再检查 y 差，但目标丢失后重新索敌仍受 ≤4 格限制。 |
 | 代码核对 | `src` 中没有修改 `targetSelector`；`setTarget` 只用于末影人的目标快照恢复。`GhastProfile` 只在已有目标后接管飞行与朝向，不参与索敌。 |
-| 处理 | 属于原版行为，不是 MobMind 接管导致的回归；用户确认保持原版，**不改动代码**。索敌边界已写入 [恶魂方案](../plans/nether/ghast.md) 的 2.2、4、5、8 节，交接结论见[交接文档](../architecture/handoff.md)第 5 节。 |
+| 处理 | 属于原版行为，不是 MobMind 接管导致的回归；用户确认保持原版，**不改动代码**。索敌边界已写入 [恶魂方案](../plans/nether/ghast.md) 的 2.2、4、5、8 节。 |

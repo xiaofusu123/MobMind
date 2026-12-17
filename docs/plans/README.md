@@ -4,7 +4,6 @@
 | --- | --- |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 |
 | 架构入口 | [怪物 AI 架构](../architecture/mob-ai.md) |
-| 交接 | [交接文档](../architecture/handoff.md) |
 | 文档结构 | 优化结论 → 原版机制与约束 → 优化内容（或“不优化范围与理由”） → 保留项/禁止项 → 机制驱动 → 参数 → 验收 → 参考（保持原版的文档可省略不适用的章节） |
 | 目录分类 | `overworld/` 主世界、`nether/` 下界、`end/` 末地、`boss/` Boss、`composite/` 组合怪物、`events/` 事件 |
 

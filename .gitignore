@@ -38,3 +38,6 @@ run/
 **/src/generated/**/.cache/
 repo/
 !**/src/**/repo/
+
+### Local handoff notes (not part of the repository) ###
+docs/architecture/handoff.md
