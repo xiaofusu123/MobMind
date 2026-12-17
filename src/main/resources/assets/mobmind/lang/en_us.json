@@ -1,0 +1,15 @@
+{
+  "mobmind.configuration.title": "MobMind Server Config",
+  "mobmind.configuration.section.mobmind.server.toml": "MobMind Server Config",
+  "mobmind.configuration.section.mobmind.server.toml.title": "MobMind Server Config",
+  "mobmind.configuration.enableTacticalBrains": "Enable TacticalBrains",
+  "mobmind.configuration.enableEnderman": "Enable Enderman Profile",
+  "mobmind.configuration.enableBlaze": "Enable Blaze Profile",
+  "mobmind.configuration.enableGhast": "Enable Ghast Profile",
+  "mobmind.configuration.activationRadius": "Activation Radius",
+  "mobmind.configuration.maxActiveAgentsPerLevel": "Max Active Agents Per Level",
+  "mobmind.configuration.enableNativeReadOnlyContext": "Enable Native Read-Only Context",
+  "mobmind.configuration.enableNativeMovementOverlay": "Enable Native Movement Overlay",
+  "mobmind.configuration.nativeOverlayMaxNeighbors": "Overlay Max Neighbors",
+  "mobmind.configuration.nativeOverlayStrength": "Overlay Strength"
+}

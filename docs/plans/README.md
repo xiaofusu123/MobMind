@@ -1,0 +1,165 @@
+# 专项方案索引
+
+| 项目 | 内容 |
+| --- | --- |
+| 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 |
+| 架构入口 | [怪物 AI 架构](../architecture/mob-ai.md) |
+| 交接 | [交接文档](../architecture/handoff.md) |
+| 文档结构 | 优化结论 → 原版机制与约束 → 优化内容（或“不优化范围与理由”） → 保留项/禁止项 → 机制驱动 → 参数 → 验收 → 参考（保持原版的文档可省略不适用的章节） |
+| 目录分类 | `overworld/` 主世界、`nether/` 下界、`end/` 末地、`boss/` Boss、`composite/` 组合怪物、`events/` 事件 |
+
+本目录用**文件夹**分类：种族文档放入对应**维度**文件夹（按主题归类：僵尸、骷髅等归主世界，末影人、末影螨归末地），**Boss** 单独放在 `boss/`，**组合怪物**单独放在 `composite/`，**事件**文档放在 `events/`。种族文档内部再分变种，事件文档内部再分事件成员/状态。文件夹是归类，文档头部的 `维度` 行记录实际生成维度。
+
+**覆盖范围**：1.21.11 源码中按 `Monster`/`Enemy` 继承链统计到 41 个具体敌对类；39 个非 Boss 敌对类已有种族文档（变种归入所属种族文档），2 个 Boss（凋灵、末影龙）也有专项文档并决定保持原版。原生 Brain 组有独立适配器方案（保持原生 Brain）。组合怪物单列在 `composite/composite-mobs.md`；幻术师加入袭击生成。完整清单见 [覆盖矩阵](coverage.md)。
+
+## 1. 按维度与组合分类
+
+### 1.1 主世界（`overworld/`）
+
+| 文档 | 包含变种 | AI 家族 | 优化结论 |
+| --- | --- | --- | --- |
+| [pillager.md](overworld/pillager.md) | `pillager` | GoalSelector | 非巡逻、有目标、持弩的个体战斗；袭击共同目标下组织协同角色 |
+| [vindicator.md](overworld/vindicator.md) | `vindicator` | GoalSelector | 非 Johnny、非巡逻的近战与门机制；袭击共同目标下组织协同角色 |
+| [evoker.md](overworld/evoker.md) | `evoker` | GoalSelector/法术 | 移动/站位优化；法术状态由等价驱动保留；不分配角色 |
+| [witch.md](overworld/witch.md) | `witch` | GoalSelector/药水 | 走位/治疗目标筛选/确定性自饮/投掷决策；不改属性、药水与投掷数值 |
+| [ravager.md](overworld/ravager.md) | `ravager` | GoalSelector/大型 | 重型近战；袭击共同目标下仅 `PRESSURE` |
+| [spider.md](overworld/spider.md) | `spider`、`cave_spider` | GoalSelector | 保留爬墙/跳跃/亮度规则；洞穴蜘蛛单列参数 |
+| [silverfish.md](overworld/silverfish.md) | `silverfish` | GoalSelector/方块 | 保持原版 |
+| [guardian.md](overworld/guardian.md) | `guardian`、`elder_guardian` | GoalSelector/水下 | 水下导航与 Beam 状态机保留 |
+| [creeper.md](overworld/creeper.md) | `creeper` | GoalSelector/引爆 | 接近/走位优化；`CreeperSwellDriver` 保留膨胀方向；爆炸保持原版 |
+| [phantom.md](overworld/phantom.md) | `phantom` | GoalSelector/飞行 | 仅 SWOOP 俯冲走位优化；CIRCLE/锚点/体型/伤害/猫驱赶不变 |
+| [vex.md](overworld/vex.md) | `vex` | GoalSelector/飞行 | 保持原版 |
+| [breeze.md](overworld/breeze.md) | `breeze` | **原生 Brain** | NativeBrainAdapter：只读上下文 + 有界移动叠加 |
+| [warden.md](overworld/warden.md) | `warden` | **原生 Brain** | NativeBrainAdapter：只读上下文，不接管移动 |
+| [creaking.md](overworld/creaking.md) | `creaking` | **原生 Brain** | NativeBrainAdapter：只读上下文，不接管移动 |
+| [zombie.md](overworld/zombie.md) | `zombie`、`husk`、`drowned`、`zombie_villager`、`zombified_piglin` | GoalSelector | 成人僵尸/尸壳近战、长矛、村庄移动、海龟蛋、首领随行、Boids；变种单列 |
+| [skeleton.md](overworld/skeleton.md) | `skeleton`、`stray`、`bogged`、`parched`、`wither_skeleton` | GoalSelector | 持弓骷髅/流浪者；Bogged/Parched 按实体间隔；凋灵骷髅近战单列 |
+| [slime.md](overworld/slime.md) | `slime`、`magma_cube` | GoalSelector/跳跃 | 保持原版 |
+| [illusioner.md](overworld/illusioner.md) | `illusioner` | GoalSelector/法术/弓 | 移动/站位优化；法术与弓由等价驱动保留；加入袭击生成；不分配角色 |
+| [giant.md](overworld/giant.md) | `giant` | 无 AI/未使用 | 不覆盖 |
+
+### 1.2 下界（`nether/`）
+
+| 文档 | 包含变种 | AI 家族 | 优化结论 |
+| --- | --- | --- | --- |
+| [piglin.md](nether/piglin.md) | `piglin`、`piglin_brute` | **原生 Brain** | NativeBrainAdapter：只读上下文 + 有界移动叠加 |
+| [hoglin.md](nether/hoglin.md) | `hoglin`、`zoglin` | **原生 Brain** | NativeBrainAdapter：只读上下文 + 有界移动叠加 |
+| [blaze.md](nether/blaze.md) | `blaze` | GoalSelector/悬浮 | 走位/站位优化；`BlazeAttackDriver` 保留火球/近战；高度/缓降不变 |
+| [ghast.md](nether/ghast.md) | `ghast` | GoalSelector/飞行 | 飞行走位/朝向优化；`GhastShootFireballGoal` 保留；反射/爆炸不变 |
+
+### 1.3 末地（`end/`）
+
+| 文档 | 包含变种 | AI 家族 | 优化结论 |
+| --- | --- | --- | --- |
+| [shulker.md](end/shulker.md) | `shulker` | GoalSelector/附着 | 保持原版 |
+| [enderman.md](end/enderman.md) | `ender_man` | GoalSelector/中立 | 战斗接近/站位优化；传送/冻结/搬放/白天清目标保持原版 |
+| [endermite.md](end/endermite.md) | `endermite` | GoalSelector | 保持原版 |
+
+### 1.4 Boss（`boss/`）
+
+| 文档 | 包含实体 | AI 家族 | 优化结论 |
+| --- | --- | --- | --- |
+| [wither.md](boss/wither.md) | `wither` | GoalSelector + 实体回调 | 保持原版；三头目标、无敌阶段、方块破坏、回血与自定义飞行不接管 |
+| [ender-dragon.md](boss/ender-dragon.md) | `ender_dragon` | `EnderDragonPhaseManager` | 保持原版；阶段机、直接飞行物理、多部位与 `EndDragonFight` 不接管 |
+
+### 1.5 组合怪物（`composite/`）
+
+| 文档 | 范围 | 维度 | 优化结论 |
+| --- | --- | --- | --- |
+| [composite-mobs.md](composite/composite-mobs.md) | 骑乘/同组生成组合 | 主世界、下界 | 修复骑乘组合的原版 AI 缺陷；其余保持原版；普通档案在骑乘状态释放 |
+
+## 2. 按事件分类（`events/`）
+
+| 文档 | 范围 | 优化结论 | 相关种族/组合 |
+| --- | --- | --- | --- |
+| [raid.md](events/raid.md) | 袭击、波次队长、旗帜继承、组织协同、幻术师入袭击 | 只读 Provider；按波次识别队长；角色层以共同目标为前提；波次追加幻术师生成 | 掠夺者、卫道士、唤魔者、幻术师、劫掠兽、女巫；组合中的劫掠兽骑手 |
+| [patrol.md](events/patrol.md) | 巡逻队/巡逻队长 | 保持原版；只读上下文，不授权角色 | 掠夺者、卫道士 |
+| [trial-spawner.md](events/trial-spawner.md) | 试炼刷怪笼、不祥试炼 | 只读 per-spawner 上下文；47 格硬约束（安全余量 45 格） | 骷髅、旋风人等试炼成员 |
+| [zombie-siege.md](events/zombie-siege.md) | 僵尸攻城 | 不建立专属 Provider/模式；使用普通僵尸档案 | 僵尸 |
+| [zombie-reinforcements.md](events/zombie-reinforcements.md) | 僵尸增援 | 保留原版；不转队伍 | 僵尸及继承其回调的变种 |
+
+## 3. 共同约束
+
+以下约束由多个专项共享；各文档不重复展开。
+
+### 3.1 只在有目标上下文接管
+
+- 没有等价机制的无目标行为保持原版：巡逻、庆典、避日、村庄游走、逃跑、随机游走等。
+- 档案只在实体有合法目标、满足前置条件时接管；目标消失或上下文结束即释放。
+- 需要在无目标上下文接管的档案，必须先在该种族/事件文档中给出等价驱动。
+
+### 3.2 接管时的目标与冷却
+
+- 接管前快照已有目标；旧 Goal 的 `stop()` 清空目标后，如果目标选择器尚未选出新目标且快照目标仍合法，恢复旧目标。
+- 不覆盖目标选择器刚选出的新目标。
+- 接管时取消已开始的攻击/蓄力，并按原版完整间隔重新计时；不得利用丢失的冷却更快出手。
+- 这适用于所有使用原版攻击 Goal 的档案（近战、弓、弩、长矛）。
+
+### 3.3 Flag 守护与完整 tick 边界
+
+- `Mob.updateControlFlags()` 每 5 tick 重新设置 MOVE/LOOK/JUMP；接管期间必须在每个实体 AI tick 前重新保证禁用。
+- 接管/释放只在完整 AI tick 边界；半 tick 不改变 Flag，不启动新宿主。
+- 以上见架构 D-03、D-18。
+
+### 3.4 协同层级上限
+
+- 个体型：不进入队伍，不获得角色/侧翼。
+- 群体随行：只在有档案认可的原版首领/关系时，提供有限移动锚点/共享移动任务；不共享战斗目标，不分配角色。
+- 组织协同：只在“事件 + 既有首领 + 共同目标”时，允许角色层；角色只缩小 Tactic 可选范围，不改目标/数值/攻击节奏。
+- 各档案的上限见各自文档。
+
+### 3.5 原生 Brain 与 Boss
+
+- 原生 Brain 生物（猪灵、疣猪兽、旋风人、监守者、嘎枝）不套用 GoalSelector `TacticalBrain` 或宿主 Goal/Flag 接管；通过独立 `NativeBrainAdapter` 保留原生 Brain，目标只读，不写攻击目标记忆。
+- Boss（凋灵、末影龙）保持原版：不建立 Brain 档案，不套用 GoalSelector 接管，不使用 `NativeBrainAdapter` 或新的 Boss 适配器；不注册 Provider、队伍或角色，也不作为首领关系来源。见 [凋灵](boss/wither.md)、[末影龙](boss/ender-dragon.md) 与架构第 17 节。
+
+### 3.6 变种放入所属种族文档
+
+- 一个种族一份文档；变种（如 `husk`、`drowned`、`stray`、`bogged`、`cave_spider`、`magma_cube`）在该种族文档内部单列差异与专属参数。
+- 不按变种拆成独立文档；事件仍单独成文。
+
+### 3.7 组合怪物
+
+- 骑手 + 坐骑等组合不合并成单一 Agent/Brain；普通种族档案在骑乘/载客状态释放。
+- 组合按已确认的原版 AI 缺陷做定向修复（移动所有者、坐骑攻击、原生 Brain 干扰、速度来源、僵尸鹦鹉螺冲刺目标）；其余保持原版，详见 [组合怪物](composite/composite-mobs.md)。
+
+## 4. 首领与关系来源（1.21.11 源码核对）
+
+| 关系 | 权威读取方式 | 识别注意事项 | 相关文档 |
+| --- | --- | --- | --- |
+| 僵尸首领 | `Zombie` 的 `SPAWN_REINFORCEMENTS_CHANCE` / `MAX_HEALTH` 属性上的 `minecraft:leader_zombie_bonus` 修饰符 | 首领生成时同时获得增援加成、生命乘算加成、破门能力；`canBreakDoors` 单独不足以判定（普通僵尸也有 10% 可破门）；不能用当前血量/名称/外观；修饰符 ID 是私有常量，读取时用字符串 ID 并加固定测试 | [zombie](overworld/zombie.md) |
+| 巡逻队长 | `PatrollingMonster.isPatrolLeader()`；`Raider.isCaptain()` 需要不祥旗帜 + 巡逻领导者 | 巡逻成员不一定有 `patrolTarget`（由队长广播）；`isPatrolling()` 是 protected，读取需要窄访问器或等价判定 | [patrol](events/patrol.md)、[pillager](overworld/pillager.md)、[vindicator](overworld/vindicator.md) |
+| 袭击队长 | `Raider.getCurrentRaid()` + `Raid.getLeader(wave)` + `Raider.isCaptain()` | 队长是**按波次**存在的；`Raid.setLeader` 同时给队长戴不祥旗帜并标记 `patrolLeader`；`Raider.die` 会移除该波队长；原版另有拾取旗帜的继承 | [raid](events/raid.md) |
+| 试炼刷怪笼成员 | `TrialSpawnerBlockEntity.getTrialSpawner().getStateData().pack().currentMobs()` | 这是刷怪笼的成员 UUID 集合，不是实体上的标记；通常没有首领 | [trial-spawner](events/trial-spawner.md) |
+| 僵尸攻城 | 无 per-entity 标记；`VillageSiege` 直接创建普通 `Zombie`，spawn reason 为 `EVENT` | spawn reason 不持久化在实体上；不能按距离/夜晚/外观推断 | [zombie-siege](events/zombie-siege.md) |
+| 僵尸增援 | `Zombie.hurtServer` 的受击逻辑；`HurtByTargetGoal` 的警报 | 增援生成时直接 `setTarget` 攻击者；`setAlertOthers` 只警报同具体类且参数是被排除的类型；不是持久队伍 | [zombie-reinforcements](events/zombie-reinforcements.md) |
+| 组合控制 | `Mob.getControllingPassenger()` / `Entity.canControlVehicle()` / `EntityTypeTags.NON_CONTROLLING_RIDER` | 1.21.11 该标签只有 slime、magma_cube；多数敌对生物可作为控制乘客；`Ravager.updateControlFlags` 对 RAIDERS 有例外 | [composite-mobs](composite/composite-mobs.md) |
+| Boss 本体 | `EntityType.WITHER` / `EntityType.ENDER_DRAGON`；末影龙战斗由 `EndDragonFight.getDragonUUID()` 绑定 | Boss 保持原版，不作为团队/角色首领来源；不通过血量、名称或阶段推断成员关系 | [wither](boss/wither.md)、[ender-dragon](boss/ender-dragon.md) |
+
+## 5. 原版目标传播 / 移动任务传播清单
+
+MobMind 不新增传播，但以下原版机制必须保留或由驱动等价复现：
+
+| 机制 | 所在位置 | 1.21.11 行为 | 接管后的处理 |
+| --- | --- | --- | --- |
+| 受击后的同类警报 | `targetSelector` 中的 `HurtByTargetGoal` | 受击者把攻击者设为目标，并通知 follow range 水平、±10 格内同具体类、尚无目标且未与攻击者结盟的同类；`setAlertOthers(X)` 的 X 被排除 | `targetSelector` 保留，因此通常自动保留；不要清空目标或干涉 |
+| `goalSelector` 中的目标警报 | 某些 `Raider` 的 `HoldGroundAttackGoal` | 非袭击、正在巡逻、目标存在、未 aggressive 且最后受击者不是玩家时，停止导航并让 8 格内的 `Raider` 同步目标 | 巡逻不接管，保持原版 |
+| 增援继承攻击者目标 | `Zombie.hurtServer` | 困难难度、概率通过时在 50 次尝试中生成同类增援，`setTarget` 攻击者 | 回调不被 Flag 影响，保留；接管时目标快照要防止误清 |
+| 巡逻目标同步 | `PatrollingMonster.LongDistancePatrolGoal` | 队长到达/选中新巡逻点后，把巡逻点写给 16 格内可加入巡逻的同伴；失败后 200 tick 冷却 | 原版已有；巡逻不接管 |
+| 袭击队长旗帜继承 | `Raider.ObtainRaidLeaderBannerGoal` + `Raider.pickUpItem` | 袭击中当前波次无队长时，袭击者寻路拾取不祥旗帜，成为新队长并写入 `Raid` | 机制驱动必须保留；无队长时释放回原版 |
+| 试炼刷怪笼成员跟踪 | `TrialSpawner.tickServer` | 存活成员超过 47 格、死亡/移除/跨维度后不再计入 `currentMobs` | 只读上下文 + 硬约束；不得把成员带出 47 格 |
+| 骑乘控制 | `Entity.startRiding` / `Mob.getControllingPassenger` / `updateControlFlags` | 乘客与坐骑的控制权分离；控制骑手通过 `Mob.getNavigation()/getMoveControl()` 委托驱动坐骑；多数 Mob 可成为控制乘客；`Ravager` 对 RAIDERS 有例外 | 按组合怪物文档的修复规则处理；普通档案在骑乘状态释放 |
+
+## 6. 共享参数起点
+
+| 参数 | 起点 | 说明 |
+| --- | --- | --- |
+| 完整/降级/释放半径 | 16 / 32 / 32+滞回 | 见架构 |
+| 队伍上限 | 6 | 组织协同 |
+| 角色更新/最短保持 | 20 / 40 tick | 仅组织协同 |
+| 团队邻近/退出半径 | 16 / 24 格 | 群体随行/组织协同 |
+| 群体目标情报有效期 | 约 40 tick | 仅组织协同 |
+| 失败退避上限 | 30 秒 | 路径失败 |
+| 单 Agent 路径请求间隔 | 10 tick | 失败退避 |
+
+专有参数以各文档为准。

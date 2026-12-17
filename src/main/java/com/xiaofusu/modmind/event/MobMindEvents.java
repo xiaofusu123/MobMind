@@ -1,0 +1,52 @@
+package com.xiaofusu.modmind.event;
+
+import com.xiaofusu.modmind.MobMind;
+import com.xiaofusu.modmind.ai.ActivationEngine;
+import com.xiaofusu.modmind.nativeai.NativeBrainManager;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Mob;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+
+@EventBusSubscriber(modid = MobMind.MODID)
+public final class MobMindEvents {
+    private MobMindEvents() {
+    }
+
+    @SubscribeEvent
+    public static void onEntityJoin(EntityJoinLevelEvent event) {
+        if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof Mob mob) {
+            ActivationEngine.onMobJoin(level, mob);
+            NativeBrainManager.onMobJoin(level, mob);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onEntityLeave(EntityLeaveLevelEvent event) {
+        if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof Mob mob) {
+            ActivationEngine.onMobLeave(level, mob);
+            NativeBrainManager.onMobLeave(level, mob);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLevelTick(LevelTickEvent.Pre event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            ActivationEngine.onLevelTick(level);
+            NativeBrainManager.onLevelTick(level);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            ActivationEngine.onLevelUnload(level);
+            NativeBrainManager.onLevelUnload(level);
+        }
+    }
+}
