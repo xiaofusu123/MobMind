@@ -3,6 +3,14 @@ package com.xiaofusu.modmind.nativeai;
 import net.minecraft.world.entity.Mob;
 
 public interface NativeBrainProfile {
+    /**
+     * Per-profile server switch. A disabled profile keeps its entity entirely
+     * vanilla and drops any cached read-only context.
+     */
+    default boolean enabled() {
+        return true;
+    }
+
     NativeBrainContext read(Mob mob);
 
     /**

@@ -1,6 +1,7 @@
 package com.xiaofusu.modmind.ai.driver;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntitySelector;
@@ -29,9 +30,19 @@ public final class AvoidanceDriver {
                 float range,
                 double walkSpeed,
                 double sprintSpeed) {
+            return of(type, range, walkSpeed, sprintSpeed, entity -> true);
+        }
+
+        public static AvoidTarget of(
+                Class<? extends LivingEntity> type,
+                float range,
+                double walkSpeed,
+                double sprintSpeed,
+                Predicate<? super LivingEntity> predicateOnAvoidEntity) {
             TargetingConditions conditions = TargetingConditions.forCombat()
                     .range(range)
-                    .selector((entity, level) -> EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(entity));
+                    .selector((entity, level) -> EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(entity)
+                            && predicateOnAvoidEntity.test(entity));
             return new AvoidTarget(type, range, walkSpeed, sprintSpeed, conditions);
         }
     }

@@ -4,6 +4,7 @@ import com.xiaofusu.modmind.MobMind;
 import com.xiaofusu.modmind.ai.ActivationEngine;
 import com.xiaofusu.modmind.ai.goal.WitchTargeting;
 import com.xiaofusu.modmind.ai.role.RaidRoleService;
+import com.xiaofusu.modmind.composite.CompositeControl;
 import com.xiaofusu.modmind.nativeai.NativeBrainManager;
 
 import net.minecraft.server.level.ServerLevel;
@@ -25,6 +26,7 @@ public final class MobMindEvents {
     public static void onEntityJoin(EntityJoinLevelEvent event) {
         if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof Mob mob) {
             ActivationEngine.onMobJoin(level, mob);
+            CompositeControl.onMobJoin(level, mob);
             NativeBrainManager.onMobJoin(level, mob);
             if (mob instanceof Witch witch) {
                 WitchTargeting.install(witch);
@@ -36,6 +38,7 @@ public final class MobMindEvents {
     public static void onEntityLeave(EntityLeaveLevelEvent event) {
         if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof Mob mob) {
             ActivationEngine.onMobLeave(level, mob);
+            CompositeControl.onMobLeave(level, mob);
             NativeBrainManager.onMobLeave(level, mob);
         }
     }
@@ -44,6 +47,7 @@ public final class MobMindEvents {
     public static void onLevelTick(LevelTickEvent.Pre event) {
         if (event.getLevel() instanceof ServerLevel level) {
             ActivationEngine.onLevelTick(level);
+            CompositeControl.onLevelTick(level);
             RaidRoleService.onLevelTick(level);
             NativeBrainManager.onLevelTick(level);
         }
@@ -53,6 +57,7 @@ public final class MobMindEvents {
     public static void onLevelUnload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel level) {
             ActivationEngine.onLevelUnload(level);
+            CompositeControl.onLevelUnload(level);
             RaidRoleService.onLevelUnload(level);
             NativeBrainManager.onLevelUnload(level);
         }

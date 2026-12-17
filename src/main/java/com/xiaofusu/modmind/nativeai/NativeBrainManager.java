@@ -99,7 +99,7 @@ public final class NativeBrainManager {
             }
 
             NativeBrainProfile profile = NativeBrainProfiles.get(mob.getType());
-            if (profile == null) {
+            if (profile == null || !profile.enabled()) {
                 state.agents.remove(mob);
                 continue;
             }
@@ -148,6 +148,11 @@ public final class NativeBrainManager {
 
         NativeBrainAgent agent = state.agents.get(mob);
         if (agent == null || agent.context == null) {
+            return;
+        }
+
+        if (!agent.profile.enabled()) {
+            state.agents.remove(mob);
             return;
         }
 

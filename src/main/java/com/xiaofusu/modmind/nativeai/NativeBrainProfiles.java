@@ -24,6 +24,9 @@ public final class NativeBrainProfiles {
         BY_TYPE.put(EntityType.PIGLIN_BRUTE, piglin);
         BY_TYPE.put(EntityType.HOGLIN, hoglin);
         BY_TYPE.put(EntityType.ZOGLIN, hoglin);
+        BY_TYPE.put(EntityType.BREEZE, new BreezeNativeProfile());
+        BY_TYPE.put(EntityType.WARDEN, new WardenNativeProfile());
+        BY_TYPE.put(EntityType.CREAKING, new CreakingNativeProfile());
     }
 
     public static NativeBrainProfile get(EntityType<?> type) {

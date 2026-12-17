@@ -13,7 +13,7 @@
 - **39 个非 Boss 敌对类**已有种族文档（变种在所属种族文档内）：部分做 AI 优化，部分保持原版。
 - **2 个 Boss（凋灵、末影龙）**也有专项文档，决定保持原版（不建立 Brain 档案或 Boss 适配器，不纳入团队/角色/首领关系层）。
 - 原生 Brain 组（猪灵、疣猪兽、旋风人、监守者、嘎枝）有专项文档，通过独立 `NativeBrainAdapter` 保留原生 Brain；监守者/嘎枝只提供只读上下文。
-- 组合怪物（骑手 + 坐骑等）单列在 [composite/composite-mobs.md](composite/composite-mobs.md)，按已确认的原版 AI 缺陷做定向修复，其余保持原版。
+- 组合怪物（骑手 + 坐骑等）单列在 [composite/composite-mobs.md](composite/composite-mobs.md)，按已确认的原版 AI 缺陷做定向修复，其余保持原版；首轮实现与验证状态见[组合怪物实现记录](../implementation/composite-mobs.md)。
 - 幻术师加入袭击生成（通过 NeoForge 扩展 `Raid.RaiderType` 追加 `MOBMIND_ILLUSIONER`），并优化其移动/法术/弓 AI。
 - `camel_husk`、`zombie_nautilus` 不是 `Enemy`，属于坐骑/非敌对范围；作为组合成员在组合文档中记录，不纳入敌对类统计。
 

@@ -4,13 +4,17 @@ import java.util.HashMap;
 import java.util.Map;
 
 import com.xiaofusu.modmind.ai.profile.BlazeProfile;
+import com.xiaofusu.modmind.ai.profile.CreeperProfile;
 import com.xiaofusu.modmind.ai.profile.EndermanProfile;
 import com.xiaofusu.modmind.ai.profile.EvokerProfile;
 import com.xiaofusu.modmind.ai.profile.GhastProfile;
+import com.xiaofusu.modmind.ai.profile.GuardianProfile;
 import com.xiaofusu.modmind.ai.profile.IllusionerProfile;
+import com.xiaofusu.modmind.ai.profile.PhantomProfile;
 import com.xiaofusu.modmind.ai.profile.PillagerProfile;
 import com.xiaofusu.modmind.ai.profile.RavagerProfile;
 import com.xiaofusu.modmind.ai.profile.SkeletonProfile;
+import com.xiaofusu.modmind.ai.profile.SpiderProfile;
 import com.xiaofusu.modmind.ai.profile.VindicatorProfile;
 import com.xiaofusu.modmind.ai.profile.WitchProfile;
 import com.xiaofusu.modmind.ai.profile.ZombieProfile;
@@ -58,6 +62,15 @@ public final class MobProfiles {
         BY_TYPE.put(EntityType.ILLUSIONER, new IllusionerProfile());
         BY_TYPE.put(EntityType.RAVAGER, new RavagerProfile());
         BY_TYPE.put(EntityType.WITCH, new WitchProfile());
+
+        SpiderProfile spiderProfile = new SpiderProfile();
+        BY_TYPE.put(EntityType.SPIDER, spiderProfile);
+        BY_TYPE.put(EntityType.CAVE_SPIDER, spiderProfile);
+        GuardianProfile guardianProfile = new GuardianProfile();
+        BY_TYPE.put(EntityType.GUARDIAN, guardianProfile);
+        BY_TYPE.put(EntityType.ELDER_GUARDIAN, guardianProfile);
+        BY_TYPE.put(EntityType.CREEPER, new CreeperProfile());
+        BY_TYPE.put(EntityType.PHANTOM, new PhantomProfile());
     }
 
     public static MobProfile get(EntityType<?> type) {

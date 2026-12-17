@@ -3,7 +3,15 @@
   "package": "com.xiaofusu.modmind.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "BrainCompositeMixin",
+    "CamelCompositeMixin",
+    "ChargeAttackCompositeMixin",
+    "LeapAtTargetGoalCompositeMixin",
     "MobServerAiStepMixin",
+    "MobCompositeControlMixin",
+    "MoveControlCompositeMixin",
+    "SpiderAttackGoalCompositeMixin",
+    "TargetGoalCompositeMixin",
     "WitchDrinkMixin"
   ],
   "injectors": {

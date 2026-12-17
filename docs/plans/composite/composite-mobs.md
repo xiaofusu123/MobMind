@@ -8,6 +8,7 @@
 | 关联架构 | [怪物 AI 架构](../../architecture/mob-ai.md) |
 | 相关事件 | [袭击](../events/raid.md) |
 | 相关文档 | [僵尸](../overworld/zombie.md)、[骷髅](../overworld/skeleton.md)、[蜘蛛](../overworld/spider.md)、[劫掠兽](../overworld/ravager.md)、[袭击](../events/raid.md)、[猪灵](../nether/piglin.md)、[疣猪兽](../nether/hoglin.md) |
+| 实现记录 | [组合怪物实现记录](../../implementation/composite-mobs.md) |
 | 基线 | Minecraft 1.21.11 + NeoForge 21.11.48 命名源码 |
 
 ## 1. 优化结论

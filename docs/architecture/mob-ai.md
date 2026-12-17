@@ -39,7 +39,7 @@ MobMind 是**原版风格的怪物 AI 增强模组**：原版的目标选择、�
 - 基线版本：Minecraft 1.21.11、NeoForge 21.11.48、Java 21。
 - 行为判断以 1.21.11 命名源码为准，不以其他游戏版本或旧模组经验覆盖。
 - 原版 `GoalSelector` 系敌对生物是当前范围；原生 `Brain` 系生物不适用于本架构。
-- 当前仓库已有 GoalSelector 与原生 Brain 适配器的多批实现，实际落地范围以 [README](../README.md)、[实现记录](../implementation/) 与交接文档为准；GameTest 与性能测试仍未建立。以下内容是设计约束与架构基线，不代表每个预留组件都已实现。
+- 当前仓库已有 GoalSelector 与原生 Brain 适配器的多批实现，以及独立的骑乘组合控制层（D-22）；实际落地范围以 [README](../README.md)、[实现记录](../implementation/) 与交接文档为准；GameTest 与性能测试仍未建立。以下内容是设计约束与架构基线，不代表每个预留组件都已实现。
 
 ## 2. 1.21.11 源码确认的架构事实
 
@@ -154,7 +154,7 @@ Minecraft 原生 `Brain` 是带记忆、传感器、Activity/Behavior 集合的�
 - `Mob.getNavigation()` / `Mob.getMoveControl()` 在 `getControlledVehicle() instanceof Mob` 时返回该坐骑的导航/移动控制；`Entity.getControlledVehicle()` 要求 `vehicle.getControllingPassenger() == this`。因此**控制骑手的 AI 通过坐骑的 PathNavigation / MoveControl 驱动坐骑**；骑手自己的导航在骑乘时不再独立驱动自身。
 - `Mob.updateControlFlags()` 在控制乘客是 Mob 时禁用坐骑自己的 Goal Flag；`Ravager.updateControlFlags()` 对 `EntityTypeTags.RAIDERS` 保留例外。使用原生 Brain 的坐骑（`Camel` / `CamelHusk`、`ZombieNautilus`）仍在 `customServerAiStep` 中 tick Brain，因此其自身 AI 会与骑手导航争用。
 - 普通 `MoveControl` 使用坐骑自身的 `MOVEMENT_SPEED`；`getRiddenSpeed(Player)` 只用于玩家骑乘。Mob 骑手控制时实际使用坐骑速度而不是骑手速度。
-- 这些事实导致的组合 AI 缺陷与修复决策见 [组合怪物优化方案](../plans/composite/composite-mobs.md) 与 D-22。
+- 这些事实导致的组合 AI 缺陷与修复决策见 [组合怪物优化方案](../plans/composite/composite-mobs.md) 与 D-22；首轮代码落点、Mixin 边界与验证状态见[组合怪物实现记录](../implementation/composite-mobs.md)。
 
 ## 3. 原则、目标与边界
 
@@ -180,14 +180,14 @@ Minecraft 原生 `Brain` 是带记忆、传感器、Activity/Behavior 集合的�
 
 - 不改变目标选择规则；不新增索敌、不调用 `setTarget` 新增目标或传播目标；队长不能把目标传给队员。只有两个窄例外：恢复接管前已有目标、等价复现原版既有传播机制。另有组合例外：僵尸鹦鹉螺的冲刺只读其敌对骑手的已有目标作为攻击上下文（不写目标记忆、不传播、不调用 `setTarget`，见 D-22）；以及女巫治疗目标筛选：只收紧 active raid 内 Raider 治疗候选（见 D-24）。
 - 不改变伤害、攻击距离、攻击冷却、移动速度属性、药水、掉落、装备或首领的生成/属性/增援规则；唯一生成例外是 D-23 的袭击幻术师追加。
-- GoalSelector Brain 不支持原生 Brain 系生物；不把它们伪装成 Goal 生物。原生 Brain 只能走独立适配器路线（第 16 节）；末地与下界首轮已为猪灵/猪灵蛮兵/疣猪兽/僵尸疣猪兽实现只读上下文与默认关闭的移动叠加，其余原生 Brain 生物仍未实现。
+- GoalSelector Brain 不支持原生 Brain 系生物；不把它们伪装成 Goal 生物。原生 Brain 只能走独立适配器路线（第 16 节）；猪灵/猪灵蛮兵/疣猪兽/僵尸疣猪兽已实现只读上下文与默认关闭的移动叠加，主世界批次已为旋风人/监守者/嘎枝实现只读上下文（旋风人移动叠加因试炼事件上下文未实现保持关闭）。
 - 不新增怪物、首领、方块、物品、粒子或客户端 HUD。
 - 不长期保存 Brain、队伍、角色、路径或撤退状态；不写 NBT，不做跨存档记忆。
 - 不做通用脚本/行为树/效用 AI 编辑器，不开放任意优先级配置。
 - 当前范围不做数据包自定义档案，也不承诺稳定第三方扩展 API。
 - 不在工作线程读取世界、实体或可变注册表，不加载未加载区块。
 - 不把接管当作“永久生效”；任何失败路径都必须可释放回原版。
-- 骑乘组合按 D-22 与 [组合怪物优化方案](../plans/composite/composite-mobs.md) 修复：普通档案在骑乘状态释放，组合控制层不新增目标选择/传播、不写目标记忆、不改变属性与数值，只处理原版组合。
+- 骑乘组合按 D-22 与 [组合怪物优化方案](../plans/composite/composite-mobs.md) 修复：普通档案在骑乘状态释放，组合控制层不新增目标选择/传播、不写目标记忆、不改变属性与数值，只处理原版组合；已实现范围见[组合怪物实现记录](../implementation/composite-mobs.md)。
 
 ## 4. 架构决策记录
 
@@ -738,7 +738,7 @@ Brain 接管后，原版攻击/门/远程武器/移动任务等 Goal 可能被�
 
 阶段 3 的自定义外层寻路应作为可关闭能力引入，先与 Native 后端做同场景对照；阶段 4 的 Boids 必须等 MoveControl 包装和团队成员数据稳定后再开启。各对象的优化内容见对应专项文档。
 
-原生 Brain 生物（猪灵、疣猪兽、旋风人、监守者、嘎枝等）不走上述 GoalSelector 阶段，作为独立适配器路线推进（第 16 节）；猪灵与疣猪兽首轮已实现只读上下文与默认关闭的移动叠加，旋风人/监守者/嘎枝仍未实现；不纳入阶段 1–4 的验收。Boss（凋灵、末影龙）保持原版，不接入上述阶段，见第 17 节与各自专项文档。
+原生 Brain 生物（猪灵、疣猪兽、旋风人、监守者、嘎枝等）不走上述 GoalSelector 阶段，作为独立适配器路线推进（第 16 节）；猪灵/猪灵蛮兵/疣猪兽/僵尸疣猪兽已实现只读上下文与默认关闭的移动叠加，旋风人/监守者/嘎枝已实现只读上下文（旋风人叠加未启用）；不纳入阶段 1–4 的验收。Boss（凋灵、末影龙）保持原版，不接入上述阶段，见第 17 节与各自专项文档。
 
 ## 15. 风险与缓解
 
@@ -775,7 +775,7 @@ Brain 接管后，原版攻击/门/远程武器/移动任务等 Goal 可能被�
 
 ## 16. 原生 Brain 生物适配（独立扩展路线）
 
-本章只定义边界；猪灵/疣猪兽首轮已落地（见[实现记录](../implementation/end-and-nether.md)），旋风人/监守者/嘎枝仍未实现。对应专项方案有 [猪灵](../plans/nether/piglin.md)、[疣猪兽](../plans/nether/hoglin.md)、[旋风人](../plans/overworld/breeze.md)、[监守者](../plans/overworld/warden.md)、[嘎枝](../plans/overworld/creaking.md)（路径见专项索引）。
+本章只定义边界；猪灵/疣猪兽首轮已落地（见[实现记录](../implementation/end-and-nether.md)），主世界批次已为旋风人/监守者/嘎枝落地只读上下文（见[主世界剩余种族实现记录](../implementation/overworld-remaining.md)；旋风人叠加因试炼事件上下文未实现保持关闭）。对应专项方案有 [猪灵](../plans/nether/piglin.md)、[疣猪兽](../plans/nether/hoglin.md)、[旋风人](../plans/overworld/breeze.md)、[监守者](../plans/overworld/warden.md)、[嘎枝](../plans/overworld/creaking.md)（路径见专项索引）。
 
 ### 16.1 边界
 

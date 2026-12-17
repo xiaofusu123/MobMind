@@ -47,6 +47,36 @@ public final class MobMindConfig {
     public static final ModConfigSpec.BooleanValue ENABLE_WITCH = BUILDER
             .comment("Enable the Witch throw, self-drink and healing-target profile.")
             .define("enableWitch", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_SPIDER = BUILDER
+            .comment("Enable the Spider/Cave Spider melee, leap and Armadillo-avoidance profile (dark light only).")
+            .define("enableSpider", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_GUARDIAN = BUILDER
+            .comment("Enable the Guardian/Elder Guardian water beam profile.")
+            .define("enableGuardian", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_CREEPER = BUILDER
+            .comment("Enable the Creeper approach and swell-direction profile.")
+            .define("enableCreeper", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_PHANTOM = BUILDER
+            .comment("Enable the Phantom SWOOP movement and sweep profile.")
+            .define("enablePhantom", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_COMPOSITE_MOBS = BUILDER
+            .comment("Enable the independent control layer for vanilla rider/mount combinations.")
+            .define("enableCompositeMobs", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_CHICKEN_JOCKEY = BUILDER
+            .comment("Enable the Chicken Jockey movement-speed source fix.")
+            .define("enableChickenJockey", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_SPIDER_JOCKEY = BUILDER
+            .comment("Enable the Spider Jockey spider movement/attack and rider movement-absorption fix.")
+            .define("enableSpiderJockey", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_RAVAGER_RIDER = BUILDER
+            .comment("Enable the Ravager rider movement-absorption fix.")
+            .define("enableRavagerRider", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_CAMEL_HUSK_CARAVAN = BUILDER
+            .comment("Enable the Camel Husk caravan native-Brain suppression fix.")
+            .define("enableCamelHuskCaravan", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_ZOMBIE_NAUTILUS_JOCKEY = BUILDER
+            .comment("Enable the Zombie Nautilus jockey charge-target and movement-ownership fix.")
+            .define("enableZombieNautilusJockey", true);
     public static final ModConfigSpec.BooleanValue ENABLE_RAID_ROLES = BUILDER
             .comment("Enable read-only raid role groups (raid + wave + shared target) for eligible raiders.")
             .define("enableRaidRoles", true);
@@ -76,8 +106,17 @@ public final class MobMindConfig {
             .defineInRange("zombieLeaderFollowStrength", 0.02D, 0.0D, 0.1D);
 
     public static final ModConfigSpec.BooleanValue ENABLE_NATIVE_READ_ONLY_CONTEXT = BUILDER
-            .comment("Maintain read-only native-Brain context for Piglin, Piglin Brute, Hoglin and Zoglin.")
+            .comment("Maintain read-only native-Brain context for Piglin, Piglin Brute, Hoglin, Zoglin, Breeze, Warden and Creaking.")
             .define("enableNativeReadOnlyContext", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_BREEZE = BUILDER
+            .comment("Enable the Breeze native-Brain read-only context.")
+            .define("enableBreeze", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_WARDEN = BUILDER
+            .comment("Enable the Warden native-Brain read-only context.")
+            .define("enableWarden", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_CREAKING = BUILDER
+            .comment("Enable the Creaking native-Brain read-only context.")
+            .define("enableCreaking", true);
     public static final ModConfigSpec.BooleanValue ENABLE_NATIVE_MOVEMENT_OVERLAY = BUILDER
             .comment("Allow the bounded native-Brain movement overlay. Off by default until per-profile vanilla comparison passes.")
             .define("enableNativeMovementOverlay", false);
