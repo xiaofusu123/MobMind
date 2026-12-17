@@ -2,6 +2,7 @@ package com.xiaofusu.modmind.ai.illager;
 
 import java.util.Set;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
@@ -19,6 +20,9 @@ import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.level.pathfinder.Path;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -115,6 +119,39 @@ public final class IllagerAccess {
         }
 
         return false;
+    }
+
+    /**
+     * Mirrors the door context used by vanilla {@code DoorInteractGoal.canUse}.
+     * The open and break goals both require an active raid and a wooden door
+     * (DoorBlock#isWoodenDoor also accepts copper doors because they can be
+     * opened by hand) while the mob is colliding with that door and its
+     * current path reaches it. The Brain releases in this context so the two
+     * vanilla goals keep their original race.
+     */
+    public static boolean isInRaidDoorContext(Mob mob) {
+        if (!(mob instanceof Raider raider)
+                || !raider.hasActiveRaid()
+                || !mob.horizontalCollision) {
+            return false;
+        }
+
+        Path path = mob.getNavigation().getPath();
+        if (path == null || path.isDone()) {
+            return false;
+        }
+
+        for (int index = 0; index < Math.min(path.getNextNodeIndex() + 2, path.getNodeCount()); index++) {
+            Node node = path.getNode(index);
+            BlockPos doorPos = new BlockPos(node.x, node.y + 1, node.z);
+            if (mob.distanceToSqr(doorPos.getX(), mob.getY(), doorPos.getZ()) <= 2.25D
+                    && DoorBlock.isWoodenDoor(mob.level(), doorPos)) {
+                return true;
+            }
+        }
+
+        BlockPos above = mob.blockPosition().above();
+        return DoorBlock.isWoodenDoor(mob.level(), above);
     }
 
     /**

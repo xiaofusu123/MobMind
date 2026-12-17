@@ -19,8 +19,7 @@
 | `ai/profile/WitchProfile` | 玩家/Raider 目标、袭击/巡逻移动 Goal 排除；不分配角色 |
 | `ai/driver/PillagerCombatDriver` | 避 Creaking 优先于弩攻击；中断时取消装填并重新计时 |
 | `ai/driver/CrossbowAttackDriver` | `RangedCrossbowAttackGoal(1.0, 8.0F)` 等价状态机与装填/延迟/移动 |
-| `ai/driver/VindicatorCombatDriver` | 避 Creaking、袭击破门、近战三者优先级协调；FLANK 时只改接近点 |
-| `ai/driver/BreakDoorDriver` | `VindicatorBreakDoorGoal` 等价：袭击、普通/困难、1/5 检查、240 tick、Mob grief 与破坏事件 |
+| `ai/driver/VindicatorCombatDriver` | 避 Creaking 与近战协调；FLANK 时只改接近点；不再持有 Brain 侧破门驱动 |
 | `ai/driver/EvokerCombatDriver`、`SpellCastingDriver` | 施法锁定/注视/同步 ID 恢复；原版无 Flag 法术计时 Goal 保留 |
 | `ai/driver/EvokerApproachDriver` | 施法者站位：12 格内且有视线时停步，否则用原版 PathNavigation 接近 |
 | `ai/driver/IllusionerCombatDriver`、`IllusionerBowDriver` | 施法 > 避 Creaking > 弓；弓的 `RangedBowAttackGoal(0.5, 20, 15.0F)` 等价状态机 |
@@ -30,7 +29,7 @@
 | `ai/goal/WitchHealTargetGoal`、`WitchTargeting` | 替换女巫治疗目标筛选：仅受伤 Raider、跳过满血或已有再生且 >4 血、低生命比例优先 |
 | `ai/driver/AvoidanceDriver` | `AvoidEntityGoal` 等价：8 格、玩家/Creaking 规避、逃跑点、0.6/1.0 或 1.0/1.2 速度 |
 | `ai/driver/FloatDriver` | 六类刌民的浮水/游泳 JUMP 复现 |
-| `ai/illager/IllagerAccess` | 集中只读访问：巡逻标记、Johnny、法术计时/当前法术、wololo 目标；袭击移动 Goal 与队长上下文判断 |
+| `ai/illager/IllagerAccess` | 集中只读访问：巡逻标记、Johnny、法术计时/当前法术、wololo 目标；袭击移动 Goal、队长上下文与袭击门上下文判断 |
 | `ai/role/RaidRoleService`、`RaidRoleKind` | 只读袭击角色组：`raid + 波次 + 共同目标`，20 tick 更新、40 tick 最短保持、组上限 6、总预算 16 |
 | `raid/MobMindEnumParams`、`resources/META-INF/enumextensions.json` | 通过 NeoForge 可扩展枚举追加 `Raid.RaiderType.MOBMIND_ILLUSIONER`，波次表 `{0,0,0,0,0,1,0,1}` |
 | `ai/ActivationEngine` | 新增只读 `isActive(Mob)` 供女巫自饮判定使用；不改变既有激活流程 |
@@ -57,9 +56,10 @@
 ## 4. 卫道士
 
 - 非 Johnny、非巡逻、地面导航、主手为空或 `AxeItem`；剑、弓、弩等其他主手物品释放回原版。
-- `VindicatorCombatDriver` 以“避 Creaking（1）> 破门（2）> 近战（5）”协调。避 Creaking 会取消破门进度并停止近战；破门进行中近战暂停而不是消耗冷却。
-- `BreakDoorDriver` 使用真实 `BreakDoorGoal(mob, 6, 普通/困难)`：袭击 active、1/5 检查（`reducedTickDelay(10)`）、`getDoorBreakTime()` 240 tick、木门、`CommonHooks.canEntityDestroy`、破坏进度/音效/事件/移除全部由原版 Goal 完成；启动时清零 `noActionTime`。
-- `RaiderOpenDoorGoal` 无 Flag，保持运行；`Vindicator.customServerAiStep` 的 `navigation.setCanOpenDoors(level.isRaided(...))` 未被改动。Brain 始终通过导航路径移动，不另做直接控制，因此不需要因门上下文额外释放。
+- 原版同时有 `VindicatorBreakDoorGoal`（MOVE，优先级 2）和 `RaiderOpenDoorGoal`（无 Flag，优先级 3）。[中文 Wiki《卫道士》“行为 → 袭击”](https://zh.minecraft.wiki/w/%E5%8D%AB%E9%81%93%E5%A3%AB#%E8%A2%AD%E5%87%BB_2)写明：普通/困难袭击中生成的卫道士能破坏木门/铜门，Java 版袭击中也能像村民一样开门。Wiki 引用的 MC-199286 将这两种行为都作为原版能力记录；本实现不新增、也不删除这两种门能力。
+- `VindicatorCombatDriver` 只协调“避 Creaking（1）> 近战（5）”。Brain 在袭击门上下文释放回原版；`IllagerAccess.isInRaidDoorContext` 复现 `DoorInteractGoal.canUse` 的条件：袭击 active、`horizontalCollision`、存在未完成的导航路径，路径下两个节点或头顶两格内有 `DoorBlock.isWoodenDoor` 的门（该方法按 `canOpenByHand` 判定，因此包括木门和铜门）。
+- 释放后由原版两个 Goal 竞争：`VindicatorBreakDoorGoal` 的 1/5 检查通过时会启动并抢占 MOVE，使 `MeleeAttackGoal.stop()` 清空导航，从而阻止无 Flag 的 `RaiderOpenDoorGoal`；否则 `RaiderOpenDoorGoal` 开门。原版的 1/5、`getDoorBreakTime()` 240 tick、普通/困难谓词、`CommonHooks.canEntityDestroy`、破坏进度/音效/事件/移除和 `navigation.setCanOpenDoors(level.isRaided(...))` 全部未改。Brain 不再注册自己的 `BreakDoorDriver`，避免与无 Flag 开门 Goal 的 tick 顺序冲突。
+- 因此在 Easy 难度或非袭击场景，卫道士仍不能破门；Normal/Hard 袭击中是否破门由原版概率决定，可能先开门。Brain 释放只发生在实际门上下文，离开门后重新接管。
 - 近战为 `MeleeAttackDriver(1.0, false)`：20 tick 间隔、`followingTargetEvenIfNotSeen=false`、原版 `doHurtTarget`（含斧的盾牌禁用、伤害与音效）。
 - 袭击角色：组内第一位 `PRESSURE`，后续成员 `FLANK`；`FLANK` 只把带路径验证的接近点移到目标侧向 2.5 格，进入近战距离或路径失败则回到直接接近，不改变目标/攻击冷却/伤害。
 
@@ -128,7 +128,7 @@
 
 尚未完成：
 
-- GameTest / 机制等价测试与逐场景人工对照：弩完整周期与装填中断、女巫 60 tick/治疗筛选/确定性自饮、幻术师弓与法术抢占、唤魔者 10/10/20 预热与 40/100/60 施法、劫掠兽眩晕/咆哮/攻击动画、卫道士 240 tick 破门、袭击角色组与队长继承。
+- GameTest / 机制等价测试与逐场景人工对照：弩完整周期与装填中断、女巫 60 tick/治疗筛选/确定性自饮、幻术师弓与法术抢占、唤魔者 10/10/20 预热与 40/100/60 施法、劫掠兽眩晕/咆哮/攻击动画、袭击门上下文释放后原版 1/5 破门与 `RaiderOpenDoorGoal` 开门竞争、袭击角色组与队长继承。
 - 骑乘组合修复（[组合怪物方案](../plans/composite/composite-mobs.md)）本轮未实现；六类普通档案在骑乘时释放。
 - Boids、Retreat、Layered/异步寻路后端未启用。
 
@@ -141,3 +141,4 @@
 - 角色组没有跨实体目标情报共享与独立黑板缓存对象；当前由 `RaidRoleService` 的每关卡只读映射承担 Provider/角色存储，不写入实体、不写 NBT。
 - 幻术师入袭击是静态枚举扩展，未提供独立开关；关闭 `enableIllusioner` 只关闭其 Brain 档案，不改变其仍可按原版波次生成/作为袭击成员。
 - 原版 `PatrollingMonster.setPatrolLeader(true)` 同时把 `patrolling` 置真，袭击队长也会带该标记；本实现按袭击方案“袭击上下文优先”把它视为非巡逻上下文，而不是按标记本身永久排除队长。非袭击巡逻队的行为不变。
+- 卫道士不在 Brain 内自行复现破门：无 Flag 的 `RaiderOpenDoorGoal` 在 goal 更新阶段会先于 Brain 宿主执行，Brain 内维护 240 tick 进度会被它与导航路径的交互破坏。按专项方案的门上下文回退分支，改为释放回原版两个 Goal 的竞争；原版破门的 1/5 概率、240 tick 与难度限制保持不变。

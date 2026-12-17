@@ -16,7 +16,7 @@
 - 非 Johnny 的卫道士可按个体近战档案接管：有合法目标、不在巡逻上下文、主手为空或斧（`AxeItem`）；其他主手物品释放回原版。非袭击的林地府邸个体也在满足条件时接管。
 - Johnny 保持原版，不接管、不分配角色。
 - 袭击中：只有“袭击 + 该波次既有存活袭击队长 + 共同目标”才进入组织协同角色层；角色可用 `PRESSURE`/`FLANK`；无队长（或队长不存活）时释放回原版；有队长但没有角色时仍可个体战斗。
-- 袭击中保留导航路径，供无 Flag 的 `RaiderOpenDoorGoal` 使用；破门由 `BreakDoorDriver` 等价复现 `VindicatorBreakDoorGoal`；若 Brain 必须停止导航/直接控制，则在门上下文释放回原版。
+- 袭击中的门行为保持原版：Brain 在袭击木门/铜门上下文释放回原版，由 `VindicatorBreakDoorGoal` 与 `RaiderOpenDoorGoal` 按原优先级竞争；Brain 不另设破门驱动，也不删除原版这两个 Goal。普通/困难下仍可能破门，简单难度不破门。
 - 保留近战攻击、躲避 Creaking、门相关机制、队长继承、目标选择与受击警报；巡逻保持原版，不把巡逻队长当袭击指挥官。
 - 不启用 Boids、Retreat；不改变目标选择与传播，Brain 不通过 `setTarget` 共享目标。
 
@@ -33,7 +33,7 @@ Flag 守护、完整 tick 边界、目标快照/恢复、冷却重置、PathServ
 | goal 0 | `FloatGoal` | JUMP | 会停 | Core/Water 必须覆盖 |
 | goal 1（Raider） | `ObtainRaidLeaderBannerGoal` | MOVE | 会停 | 无队长时寻路拾取不祥旗帜；无队长时释放回原版 |
 | goal 1 | `AvoidEntityGoal<>(Creaking, 8.0F, 1.0, 1.2)` | MOVE | 会停 | 8 格内避开 Creaking |
-| goal 2 | `VindicatorBreakDoorGoal` | MOVE | 会停 | 子类显式设置 MOVE；仅 active raid、普通/困难、`random.nextInt(reducedTickDelay(10)) == 0`（1/5）检查、`max(240, 6) = 240` tick；必须由 BreakDoorDriver 等价复现 |
+| goal 2 | `VindicatorBreakDoorGoal` | MOVE | 门上下文释放回原版后恢复运行 | 子类显式设置 MOVE；仅 active raid、普通/困难、`random.nextInt(reducedTickDelay(10)) == 0`（1/5）检查、`max(240, 6) = 240` tick；Brain 不复制其进度 |
 | goal 3（Raider） | `PathfindToRaidGoal` | MOVE | 会停 | 前往袭击；无目标/无队长时释放回原版 |
 | goal 3 | `AbstractIllager.RaiderOpenDoorGoal` | 无 | 不受 Flag 影响 | 仅 active raid；基于导航路径与水平碰撞判断木门并按 `OpenDoorGoal(closeDoor=false)` 开门，不驱动移动 |
 | goal 4（PatrollingMonster） | `LongDistancePatrolGoal` | MOVE | 会停 | 巡逻点共享与巡逻移动；巡逻不接管 |
@@ -99,22 +99,21 @@ Flag 守护、完整 tick 边界、目标快照/恢复、冷却重置、PathServ
   - 接管时若正在攻击/冷却，取消并按完整 20 tick 重新计时，不能提前攻击；
   - `MeleeAttackGoal.stop()` 清目标（创造/旁观玩家除外）、置 aggressive 为 false、停导航的副作用，按架构做目标快照/恢复与保守冷却重置；不覆盖目标选择器刚选出的新目标。
 - **门**：
-  - `VindicatorBreakDoorGoal` 由 `BreakDoorDriver` 等价复现，见 3.3；
-  - `RaiderOpenDoorGoal` 无 Flag，保持可用；Brain 在袭击中保留导航路径，让它仍能按原版开门；
-  - 尊重 `customServerAiStep` 的 `navigation.canOpenDoors = isRaided(...)` 设置；不因 Brain 常开；
-  - 若 Brain 为战斗移动必须停止导航并直接控制，且处于袭击中需要开门/破门的门上下文（袭击激活、当前路径或近旁存在木门），则释放回原版，由原版 Goal 处理；不得在门上下文用直接控制替代导航路径。
+  - `VindicatorBreakDoorGoal` 与 `RaiderOpenDoorGoal` 都保留；Brain 不自行复制任一 Goal，见 3.3；
+  - 原版破门 Goal 启动时会抢占 MOVE 并让当前 `MeleeAttackGoal.stop()` 清空导航，使无 Flag 的 `RaiderOpenDoorGoal` 无法启动；1/5 检查失败时则开门 Goal 先启动；
+  - Brain 在袭击门上下文（袭击激活、水平碰撞、导航路径到达木门/铜门或头顶有门）释放回原版，恢复上述原版竞争；离开门上下文后重新接管；
+  - 尊重 `customServerAiStep` 的 `navigation.canOpenDoors = isRaided(...)` 设置；不因 Brain 常开。
 - **目标**：只读 `getTarget()`；目标变化时取消路径/攻击/角色。
 - **袭击协同**：见 [raid.md](../events/raid.md)；角色只改 Tactic，不改目标；无角色时仍可个体战斗。
 - **受击警报**：targetSelector 保留；`HurtByTargetGoal` 警报附近同具体类卫道士。
 - **不接管巡逻**：保持原版巡逻点同步和 `HoldGroundAttackGoal`。
 
-### 3.3 破门驱动（必须，袭击）
+### 3.3 破门与开门的保留方式（袭击门上下文释放）
 
-- 触发条件：`hasActiveRaid()`、普通或困难、`random.nextInt(reducedTickDelay(10)) == 0`（1/5）、原版 `BreakDoorGoal` 条件成立（地面导航、`horizontalCollision`、路径节点/头顶木门、距离平方 ≤ 2.25、`CommonHooks.canEntityDestroy`、门未打开）。
-- 行为：等价复现 `VindicatorBreakDoorGoal` / `BreakDoorGoal` 的破坏进度、挥手/音效/`destroyBlockProgress`、`removeBlock` 与门破坏事件；保持 240 tick 最小值、`DOOR_BREAKING_PREDICATE`（普通/困难）、木门类型判定与 `start` 的 `noActionTime = 0`。
-- `VindicatorBreakDoorGoal` 带 MOVE Flag，被接管后会被 Flag 禁用停掉；基类 `BreakDoorGoal`/`DoorInteractGoal` 无 Flag 的事实不能用来假设破门会自动保留，必须由驱动补回。
-- 不能把“破门”变成“无条件开门”；不能改变袭击判定、难度谓词或门类型。
-- 驱动维护进度时，不能与 `RaiderOpenDoorGoal` 的开门冲突；`RaiderOpenDoorGoal` 仍由原版处理，依赖导航路径。
+- 原版条件：`VindicatorBreakDoorGoal` 仅在 `hasActiveRaid()`、普通或困难、`random.nextInt(reducedTickDelay(10)) == 0`（1/5）且 `BreakDoorGoal` 条件成立时启动；`BreakDoorGoal` 的 240 tick、破坏进度、音效/事件/移除和 `DoorBlock.isWoodenDoor` 门判定全部保持原版。`RaiderOpenDoorGoal` 无 Flag，袭击中按导航路径和水平碰撞打开门。
+- 原版竞争：破门 Goal 带 MOVE。启动时它接管 MOVE，原 MOVE 持有者（战斗中的 `MeleeAttackGoal`）被 `stop()`，后者调用 `navigation.stop()` 清空路径，导致依赖路径的无 Flag 开门 Goal 当 tick 无法启动；若 1/5 检查失败，开门 Goal 启动并开门。
+- Brain 处理：`MOVE/LOOK` 被禁用后，原 `MeleeAttackGoal` 不再运行；如果 Brain 自己维护破门进度，无 Flag 的 `RaiderOpenDoorGoal` 会在 goal 更新阶段先于 Brain 宿主执行，并持续开门，破门便永远无法累积进度。因此 Brain 不注册自己的破门驱动，而是在实际袭击门上下文释放回原版（`isInRaidDoorContext` 复现 `DoorInteractGoal.canUse` 的门/路径/水平碰撞判断）。
+- 释放后两个原版 Goal 重新竞争：普通/困难下可能按 1/5 成功破门，也可能先开门；简单难度和非袭击场景不破门。Brain 不修改袭击条件、难度谓词、门类型、1/5 概率、240 tick 或 `navigation.canOpenDoors`。
 
 ### 3.4 Johnny 与巡逻
 
@@ -141,8 +140,8 @@ Flag 守护、完整 tick 边界、目标快照/恢复、冷却重置、PathServ
 - 不给无队长/无共同目标的袭击成员分配角色；不让队长替成员选目标；角色不得跨越目标不同的成员。
 - 不把巡逻队长当袭击指挥官；巡逻中的卫道士不接管；不在巡逻上下文使用袭击角色层。
 - 不改变近战伤害、攻击距离/冷却、斧的盾牌禁用、移动速度、装备附魔、掉落；不使用非原版攻击路径替代 `doHurtTarget`。
-- 不改变破门的袭击条件、难度、1/5 检查、240 tick 或门类型；不把破门变成无条件开门；不在非袭击位置常开 `canOpenDoors`。
-- 不在袭击门上下文用直接控制替代导航路径；必须停止导航时释放回原版。
+- 不改变破门的袭击条件、难度、1/5 检查、240 tick、门类型或开门逻辑；不在 Brain 内复制、改写或加速门 Goal；不在非袭击位置常开 `canOpenDoors`。
+- 不在袭击门上下文用 Brain 直接控制替代原版门 Goal；门上下文释放回原版，让两个原版 Goal 保持原有优先级与 Flag 竞争。
 - 不修改袭击队长身份、旗帜继承或 `Raid` 状态；不干预 `Raider.aiStep`、`Raider.die`、`Raider.pickUpItem`。
 - 不给主手非斧/非空的个体（剑、弓、弩、其他模组武器等）做近战接管；不修改目标选择规则；不调用 `setTarget` 新增目标或传播目标。
 - 不启用 Boids、Retreat；Brain 不通过 `setTarget` 共享目标；不新增袭击组织协同以外的队伍。
@@ -154,8 +153,8 @@ Flag 守护、完整 tick 边界、目标快照/恢复、冷却重置、PathServ
 | --- | --- | --- | --- |
 | 近战攻击 | `MeleeAttackGoal(1.0, false)` | MeleeDriver 等价复现；20 tick；未看到目标不重算路径 | 攻击节奏/伤害/距离/斧盾牌禁用一致；不更快 |
 | 躲 Creaking | `AvoidEntityGoal` | ProfileAvoidance | 8 格内规避；速度 1.0/1.2 |
-| 袭击破门 | `VindicatorBreakDoorGoal`（子类 MOVE Flag） | BreakDoorDriver 等价；仅袭击 + 普通/困难；1/5 检查；240 tick | 与原版对照一致；不提前、不常开 |
-| 袭击开门 | `RaiderOpenDoorGoal`（无 Flag）+ `customServerAiStep` 的导航开关 | 保留；Native 路径；门上下文不停止导航或释放 | 袭击中能按原版开门/穿过门 |
+| 袭击破门 | `VindicatorBreakDoorGoal`（子类 MOVE Flag） | 门上下文释放回原版；仅袭击 + 普通/困难；1/5 检查；240 tick；Brain 不复制进度 | 与原版对照一致；不提前、不常开；不再被开门 Goal 永久压制 |
+| 袭击开门 | `RaiderOpenDoorGoal`（无 Flag）+ `customServerAiStep` 的导航开关 | 保留原版 Goal；门上下文释放后与破门 Goal 竞争 | 袭击中能按原版开门/穿过门；普通/困难仍可能先破门 |
 | 导航开门开关 | `customServerAiStep` | 保留；尊重 `isRaided` | 非袭击位置不常开 |
 | 浮水 | `FloatGoal` | Core/Water | 不溺水 |
 | 受击警报 | `HurtByTargetGoal` | 保留；同具体类 | 受击后附近同类警报仍触发 |
@@ -192,9 +191,9 @@ Flag 守护、完整 tick 边界、目标快照/恢复、冷却重置、PathServ
 
 - 近战完整周期/伤害/距离/斧盾牌禁用与原版一致；接管中途不提前攻击。
 - `MeleeAttackGoal.stop()` 清目标（创造/旁观玩家除外）后恢复既有目标（若仍合法且未被新目标替换）。
-- 袭击中：普通/困难在满足条件时按原版破门，240 tick；简单不破门；非袭击不破门；检查概率为 1/5（`reducedTickDelay(10) = 5`）。
+- 袭击中：普通/困难在门上下文释放回原版后按原版破门（1/5 检查，240 tick）；可能先开门；简单不破门；非袭击不破门；Brain 不改变门类型或概率。
 - 袭击中开门：`RaiderOpenDoorGoal` 仍能按原版开门；`navigation.canOpenDoors` 按 `isRaided` 生效；非袭击位置不随 Brain 常开。
-- 若 Brain 必须停止导航直接控制且处于袭击门上下文，则已释放回原版；不出现门被卡住或无法开门。
+- Brain 不阻止破门 Goal 或开门 Goal；门上下文释放后两个原版 Goal 按原优先级竞争；不出现永久只开门、门被卡住或无法破门。
 - 受击警报仍触发附近同类卫道士；不新增目标传播。
 - 袭击有队长 + 共同目标：角色可用 `PRESSURE`/`FLANK`；无队长/无共同目标不分配；无队长时释放以允许原版旗帜继承；目标不同的成员不进入同一角色组。
 - 巡逻中的卫道士保持原版，不被接管；巡逻队长不触发袭击角色层。
@@ -207,4 +206,4 @@ Flag 守护、完整 tick 边界、目标快照/恢复、冷却重置、PathServ
 ## 9. 参考
 
 - 源码：`net.minecraft.world.entity.monster.illager.Vindicator`、`AbstractIllager`、`Raider`、`Raid`、`PatrollingMonster`、`MeleeAttackGoal`、`BreakDoorGoal`、`DoorInteractGoal`、`OpenDoorGoal`、`HoldGroundAttackGoal`、`HurtByTargetGoal`、`Goal`。
-- Wiki（交叉核对，行为以源码为准）：[Vindicator](https://minecraft.wiki/w/Vindicator)、[Raid](https://minecraft.wiki/w/Raid)、[Patrol](https://minecraft.wiki/w/Patrol)。
+- Wiki（交叉核对，行为以源码为准）：[Vindicator](https://minecraft.wiki/w/Vindicator)、[卫道士（中文 Wiki，行为 → 袭击）](https://zh.minecraft.wiki/w/%E5%8D%AB%E9%81%93%E5%A3%AB#%E8%A2%AD%E5%87%BB_2)、[Raid](https://minecraft.wiki/w/Raid)、[Patrol](https://minecraft.wiki/w/Patrol)。

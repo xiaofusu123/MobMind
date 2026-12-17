@@ -16,7 +16,10 @@ import net.minecraft.world.entity.monster.illager.Vindicator;
 /**
  * Vindicator profile: non-Johnny, non-patrolling members with a live raid
  * leader (or outside a raid) may take over while using a ground path and an
- * empty hand or axe. Johnny and patrol behavior remain vanilla.
+ * empty hand or axe. Johnny and patrol behavior remain vanilla. In an active
+ * raid, the Brain releases at a wooden/copper door so the vanilla break/open
+ * goals keep their original race (the flagless open goal would otherwise
+ * always run before the Brain host goal and suppress breaking).
  */
 public final class VindicatorProfile implements MobProfile {
     private static final List<RaidRoleKind> RAID_ROLES =
@@ -64,6 +67,7 @@ public final class VindicatorProfile implements MobProfile {
                 || IllagerAccess.isInPatrolContext(vindicator)
                 || !IllagerAccess.hasGroundNavigation(vindicator)
                 || !IllagerAccess.hasAllowedVindicatorWeapon(vindicator)
+                || IllagerAccess.isInRaidDoorContext(vindicator)
                 || IllagerAccess.isVanillaRaidMoveGoalRunning(vindicator)) {
             return false;
         }
