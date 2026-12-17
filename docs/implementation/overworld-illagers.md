@@ -87,7 +87,7 @@
 
 ## 8. 女巫
 
-- 女巫目标为 Player 或 Raider，且无原版袭击移动 Goal；有袭击时同样要求该波队长存活。饮用状态、主手药水、`DATA_USING_ITEM`、`SPEED_MODIFIER_DRINKING`、治疗冷却不因 Brain 接管/释放被改写。
+- 档案仅在女巫当前目标为 Player 或 Raider、且无原版袭击移动 Goal 时接管；有袭击时同样要求该波队长存活。Java 原版不会主动把铁傀儡/雪傀儡加入目标（中文 Wiki 将主动索敌铁傀儡/雪傀儡标注为基岩版），袭击中也不会因此出现铁傀儡目标；若铁傀儡等通过 `HurtByTargetGoal` 反击成为目标，当前档案会释放回原版，由原版 `RangedAttackGoal` 处理。饮用状态、主手药水、`DATA_USING_ITEM`、`SPEED_MODIFIER_DRINKING`、治疗冷却不因 Brain 接管/释放被改写。
 - 治疗目标通过 `WitchTargeting.install` 在实体进入关卡时替换原版 `NearestHealableRaiderTargetGoal`：保留 500 tick（折半 250）随机搜索、50% 门槛、100 tick 冷却和 `attackPlayersGoal.canAttack` 联动；只选 active raid 中受伤的 Raider，跳过满血或已有再生且生命 >4 的目标，按生命比例升序、距离、实体 ID 稳定排序。
 - `WitchThrowDriver` 复现 `RangedAttackGoal(1.0, 60, 10.0F)`：60 tick 间隔、10 格停步、`seeTime>=5`、30/30 注视、`performRangedAttack` 原版投掷。目标失效、无视线、正在饮用或 Raider 已不需要治疗时不投掷、不消耗药水、不播放音效，并把计时设为下一 tick 重试，不开启新的 60 tick 冷却。
 - 自饮：`Witch.aiStep` 的四个随机比较改由 `WitchDrinkMixin` 按调用点 ordinal 0–3 重定向到 `WitchDrinkDriver`；Brain 活跃时返回 0，使原版 `random < chance && condition` 只取决于条件，从而得到确定性优先级；Brain 未活跃或其他情况返回原随机值。药水选择后的使用时间、消耗、效果、音效、粒子和临时速度修饰符仍由原版代码执行。粒子 roll（ordinal 4）不受重定向影响。
@@ -100,6 +100,7 @@
 - 角色只由档案声明允许的集合选择：掠夺者 `HOLD_RANGE`/`PRESSURE`（当前分配 `HOLD_RANGE`），卫道士 `PRESSURE`/`FLANK`（首成员 `PRESSURE`，后续 `FLANK`），劫掠兽仅 `PRESSURE`。唤魔者、幻术师、女巫不进入角色层。
 - 当前实现没有共享目标情报存储：每个成员仍只使用自己的当前目标；角色组键中的目标 UUID 每次由成员自己的 `getTarget()` 校验。目标情报 40 tick 的共享层未建立，因为现有 Tactic 不消费共享情报。
 - 当前实现没有替换或改写任何原版袭击生成逻辑；`Raid.spawnGroup`、`Raid.setLeader`、`Raider.aiStep`、`Raider.die`、`Raider.pickUpItem` 均保持原样。唯一生成变更是 NeoForge 枚举扩展追加的 `MOBMIND_ILLUSIONER`。
+- 旗帜继承也保持原版：当前袭击无存活队长时 Brain 释放，原版 `Raider.ObtainRaidLeaderBannerGoal` 会主动寻路捡起该波缺失的不祥旗帜；`isVanillaRaidMoveGoalRunning` 包含该 Goal，Brain 不会在它运行期间抢回。只有 `canBeLeader()==true` 的掠夺者、卫道士、唤魔者、幻术师会主动捡旗（女巫/劫掠兽 `canBeLeader()==false`）；只匹配 `Raid.getOminousBannerInstance(...)` 的不祥旗帜，普通旗帜不匹配。拾取后由 `Raider.pickUpItem` 调用 `raid.setLeader(wave, this)` 与 `setPatrolLeader(true)`，新队长随后被 Brain/角色层重新识别。
 - 追加项由服务器启动日志验证：`Raid.RaiderType values: [VINDICATOR, EVOKER, PILLAGER, WITCH, RAVAGER, MOBMIND_ILLUSIONER]`；开发服务器生成六类实体时无枚举/访问器/Mixin 异常。
 
 ## 10. 访问器与 Mixin 登记
@@ -122,9 +123,10 @@
 
 - `./gradlew compileJava --offline -I build/local-repo.init.gradle`：通过。
 - `./gradlew build --offline -I build/local-repo.init.gradle`：通过，产物 `build/libs/mobmind-1.0.0.jar`。
+- 卫道士袭击门上下文修复后再次 `compileJava`/`build` 通过；按用户叫停测试的要求未再启动游戏复测。
 - 开发专用服务器启动：`Done (1.1–1.5s)`，配置项正常写入，Mixin/AT/枚举扩展加载无异常。
 - 服务器启动日志的 `Raid.RaiderType.values()` 确认 `MOBMIND_ILLUSIONER` 已追加在 `RAVAGER` 之后。
-- 通过 RCON 在开发服务器生成 `witch`、`pillager`、`vindicator`、`evoker`、`illusioner`、`ravager`；生成命令均返回成功，服务器日志无实体进入事件、访问器、Mixin 或枚举异常。无玩家环境下未进一步验证存活：随后 `execute if entity @e[type=minecraft:witch]` 未匹配到女巫，可能按原版无玩家距离规则消失。
+- 通过 RCON 在开发服务器生成 `witch`、`pillager`、`vindicator`、`evoker`、`illusioner`、`ravager`；生成命令均返回成功，服务器日志无实体进入事件、访问器、Mixin 或枚举异常。没有在线玩家时 forceload 区块的实体 tick 不会可靠推进（实测 `tickCount` 停滞），因此该次结果只证明实体生成/加载链路，不能当作 AI 行为验收；后续女巫隔离测试在有玩家在线时验证了被铁傀儡伤害后的原版反击路径。
 
 尚未完成：
 

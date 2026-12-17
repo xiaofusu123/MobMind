@@ -13,7 +13,7 @@
 
 卫道士是**原版近战精英**，同时是袭击中的开门/破门单位。MobMind 只优化追击、站位与袭击共同目标下的角色；不改变斧的伤害、攻击距离、攻击节奏、盾牌禁用、破门时间、开门逻辑或 Johnny 行为。
 
-- 非 Johnny 的卫道士可按个体近战档案接管：有合法目标、不在巡逻上下文、主手为空或斧（`AxeItem`）；其他主手物品释放回原版。非袭击的林地府邸个体也在满足条件时接管。
+- 非 Johnny 的卫道士可按个体近战档案接管：有合法目标、不在非袭击巡逻上下文、主手为空或斧（`AxeItem`）；其他主手物品释放回原版。非袭击的林地府邸个体也在满足条件时接管。
 - Johnny 保持原版，不接管、不分配角色。
 - 袭击中：只有“袭击 + 该波次既有存活袭击队长 + 共同目标”才进入组织协同角色层；角色可用 `PRESSURE`/`FLANK`；无队长（或队长不存活）时释放回原版；有队长但没有角色时仍可个体战斗。
 - 袭击中的门行为保持原版：Brain 在袭击木门/铜门上下文释放回原版，由 `VindicatorBreakDoorGoal` 与 `RaiderOpenDoorGoal` 按原优先级竞争；Brain 不另设破门驱动，也不删除原版这两个 Goal。普通/困难下仍可能破门，简单难度不破门。
@@ -53,7 +53,7 @@ Flag 守护、完整 tick 边界、目标快照/恢复、冷却重置、PathServ
 ### 2.2 门相关行为
 
 - `VindicatorBreakDoorGoal`：继承 `BreakDoorGoal`，构造参数为 `(this, 6, DOOR_BREAKING_PREDICATE)`，`getDoorBreakTime()` 取 `max(240, 6) = 240 tick`；`DOOR_BREAKING_PREDICATE` 只接受普通或困难；`canUse` 要求 `hasActiveRaid()`、`random.nextInt(reducedTickDelay(10)) == 0`（`reducedTickDelay(10) = 5`，每次检查约 1/5）且原版 `BreakDoorGoal` 条件成立；`canContinueToUse` 要求 `hasActiveRaid()` 且父类继续成立；`start` 会把 `noActionTime` 置 0。子类显式 `setFlags(EnumSet.of(Goal.Flag.MOVE))`；基类 `BreakDoorGoal`/`DoorInteractGoal` 本身没有 Flag。
-- 基类 `BreakDoorGoal.canUse` 依赖 `DoorInteractGoal.canUse`：地面导航、`horizontalCollision`、当前导航路径未结束，以及路径接下来两个节点范围内（距离平方 ≤ 2.25）或自身头顶上方的木门；还要求 `CommonHooks.canEntityDestroy`、门未打开与难度谓词。破坏进度在 `tick` 中递增，音效/挥手以 1/20 概率触发，进度按 `breakTime / 240 * 10` 更新，`breakTime == 240` 时调用 `removeBlock` 并发送门破坏事件。
+- 基类 `BreakDoorGoal.canUse` 依赖 `DoorInteractGoal.canUse`：地面导航、`horizontalCollision`、当前导航路径未结束，以及路径接下来两个节点范围内（距离平方 ≤ 2.25）或自身头顶上方的木门/铜门（`DoorBlock.isWoodenDoor` 按 `canOpenByHand` 判定，因此包含铜门）；还要求 `CommonHooks.canEntityDestroy`、门未打开与难度谓词。破坏进度在 `tick` 中递增，音效/挥手以 1/20 概率触发，进度按 `breakTime / 240 * 10` 更新，`breakTime == 240` 时调用 `removeBlock` 并发送门破坏事件。
 - `RaiderOpenDoorGoal`：`AbstractIllager.RaiderOpenDoorGoal` 继承 `OpenDoorGoal`，构造为 `super(raider, false)`，`canUse` 额外要求 `hasActiveRaid()`；它没有 Flag，靠**当前导航路径**与 `horizontalCollision` 判断门，`start` 开门、`stop` 关门，不驱动移动。
 - `Vindicator.customServerAiStep`：非 noAI 且使用地面导航时，每 tick 设置 `navigation.setCanOpenDoors(level.isRaided(blockPosition()))`。该开关不受 Flag 控制，在 AI/Goal 之后执行，影响寻路能否经过门；Brain 的路径必须尊重它。
 - `finalizeSpawn` 一开始会 `setCanOpenDoors(true)`，但随后的 `customServerAiStep` 会在非袭击位置把它设回 false；不能只看生成后的值。
@@ -69,7 +69,7 @@ Flag 守护、完整 tick 边界、目标快照/恢复、冷却重置、PathServ
 
 - 袭击：`Raid.getLeader(wave)` 是波次队长的权威来源；`Raid.setLeader` 同时设置不祥旗帜与掉落率；`Raider.die` 在 `isPatrolLeader()` 时移除该波队长；`Raider.pickUpItem` + `ObtainRaidLeaderBannerGoal` 完成旗帜继承。详见 [raid.md](../events/raid.md)。
 - 袭击中的 `HoldGroundAttackGoal` 不运行（`getCurrentRaid() != null`）；受击警报仍由 targetSelector 提供。
-- 巡逻：`PatrollingMonster.LongDistancePatrolGoal`（goal 4，MOVE；速度 0.7、队长 0.595）实现巡逻点广播、16 格同伴范围与 200 tick 失败冷却；`HoldGroundAttackGoal` 实现目标同步。自然巡逻只生成掠夺者；卫道士可通过 `canJoinPatrol` 与邻近队长被纳入巡逻目标同步（`setPatrolTarget` 会把 `patrolling` 置真），因此仍可能处于 `isPatrolling` 状态。`PatrollingMonster.isPatrolling()` 是 protected。
+- 巡逻：`PatrollingMonster.LongDistancePatrolGoal`（goal 4，MOVE；速度 0.7、队长 0.595）实现巡逻点广播、16 格同伴范围与 200 tick 失败冷却；`HoldGroundAttackGoal` 实现目标同步。自然巡逻只生成掠夺者；卫道士可通过 `canJoinPatrol` 与邻近队长被纳入巡逻目标同步（`setPatrolTarget` 会把 `patrolling` 置真），因此仍可能处于 `isPatrolling` 状态；袭击中按 active raid 优先处理。`PatrollingMonster.isPatrolling()` 是 protected。
 - `Raider.aiStep` 每 20 tick 尝试加入附近袭击；这是非 Goal 回调，不受 Flag 影响。
 
 ## 3. 优化内容
@@ -79,12 +79,13 @@ Flag 守护、完整 tick 边界、目标快照/恢复、冷却重置、PathServ
 - 类型 `vindicator`，非 Johnny（通过集中登记的只读窄访问器读取 `isJohnny`；为真则释放）；
 - 存活，非 noAI，非骑乘/被骑乘（袭击中的劫掠兽骑手等骑乘状态由 [组合怪物](../composite/composite-mobs.md) 处理，普通档案不接管），未被拴住，使用地面导航；
 - 有合法目标（由原版目标选择器产生）；
-- **不处于巡逻上下文**：通过集中登记的只读窄访问器读取 `isPatrolling()`；为真则保持原版；
+- **不处于非袭击巡逻上下文**：通过集中登记的只读窄访问器读取 `isPatrolling()` 且不在 active raid；非袭击巡逻中的卫道士保持原版，active raid 时按袭击上下文优先处理（见 [袭击](../events/raid.md)、[巡逻](../events/patrol.md)）；
 - 若处于袭击：该波次存在存活的 `Raid.getLeader(wave)`；无队长或队长不存活则释放回原版，让原版旗帜继承运行；
+- 不在袭击门上下文：袭击 active、`horizontalCollision`、导航路径到达木门/铜门或头顶有门时释放回原版，由原版开门/破门 Goal 竞争；
 - 主手为空或 `AxeItem`（斧类）；剑、弓、弩等其他主手物品释放回原版；攻击始终使用原版 `doHurtTarget`；
 - 处于完整或降级细节层，激活半径与活跃上限按架构；
 - 非袭击、非巡逻的个体（如林地府邸）在满足上述条件时接管。
-- 释放：目标消失、进入巡逻、袭击结束或无队长、Johnny 标记出现、离开细节层、死亡/转换/骑乘、被拴住、配置关闭、异常（骑乘组合修复见 [组合怪物](../composite/composite-mobs.md)）。
+- 释放：目标消失、进入非袭击巡逻上下文、进入袭击门上下文、袭击结束或无队长、Johnny 标记出现、离开细节层、死亡/转换/骑乘、被拴住、配置关闭、异常（骑乘组合修复见 [组合怪物](../composite/composite-mobs.md)）。
 
 ### 3.2 Brain 行为
 
@@ -138,7 +139,7 @@ Flag 守护、完整 tick 边界、目标快照/恢复、冷却重置、PathServ
 
 - 不把 Johnny 当普通卫道士接管、不分配角色、不删除或改写 `VindicatorJohnnyAttackGoal`。
 - 不给无队长/无共同目标的袭击成员分配角色；不让队长替成员选目标；角色不得跨越目标不同的成员。
-- 不把巡逻队长当袭击指挥官；巡逻中的卫道士不接管；不在巡逻上下文使用袭击角色层。
+- 不把巡逻队长当袭击指挥官；非袭击巡逻中的卫道士不接管；不在非袭击巡逻上下文使用袭击角色层。
 - 不改变近战伤害、攻击距离/冷却、斧的盾牌禁用、移动速度、装备附魔、掉落；不使用非原版攻击路径替代 `doHurtTarget`。
 - 不改变破门的袭击条件、难度、1/5 检查、240 tick、门类型或开门逻辑；不在 Brain 内复制、改写或加速门 Goal；不在非袭击位置常开 `canOpenDoors`。
 - 不在袭击门上下文用 Brain 直接控制替代原版门 Goal；门上下文释放回原版，让两个原版 Goal 保持原有优先级与 Flag 竞争。

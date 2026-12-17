@@ -95,7 +95,7 @@
 - `.\gradlew build --offline`：通过，产物为 `build/libs/mobmind-1.0.0.jar`；jar 内含 `mods.toml`、Mixin 配置、访问转换器与全部 AI 类。
 - `.\gradlew -I build\local-repo.init.gradle runServer --offline`：开发专用服务器启动成功（`Done (6.966s)!`）；MobMind 1.0.0 加载、事件订阅完成、`run/config/mobmind-server.toml` 生成，日志中没有 Mixin/AT 或 MobMind 异常。该次运行使用本地缓存的 NeoForge 配置与 `DevLaunch` 工件，以避免环境网络抖动。
 - 用户启动客户端进入游戏进行首轮人工测试；目前记录的反馈为恶魂跨高度索敌问题，结论见第 8 节。
-- 本目录不是 Git 仓库，因此无提交记录。
+- 本记录最初写入时目录尚未初始化 Git；当前已初始化 Git，后续提交记录以仓库历史为准。
 
 尚未完成：
 
@@ -103,12 +103,12 @@
 - GameTest/对照测试：当前仓库没有测试基座，尚未建立。需要覆盖完整/半 tick、Flag 守护、目标恢复、冷却重置、冻结/传送、火焰节奏、原生 Brain 只读与叠加门控。
 - 逐档案原版行为对照：末影人 7 点伤害/20 tick、烈焰人 60/6/100/20、恶魂 64 格/10/20/-40、猪灵与疣猪兽活动/交易/狩猎/繁殖/攻击节奏。
 
-## 7. 首轮限制
+## 7. 首轮限制与后续补齐
 
-- 仅启用单生物分支所需的通用基座；TeamService/角色、Boids、Retreat、自定义 PathService/Layered 后端尚未接入。
-- 完整/降级细节层目前统一为 32 格激活半径，释放带滞回，尚未实现“完整 16 格”差异。
+- 首轮仅启用单生物分支所需的通用基座；当时 TeamService/角色、Boids、Retreat、自定义 PathService/Layered 后端尚未接入。后续僵尸/骷髅批次已补齐完整/降级细节层、MoveControl 叠加、僵尸 Boids 与 Native PathService；刌民批次已启用袭击共同目标下的轻量角色组（`RaidRoleService`），完整 TeamBlackboard、Retreat 与 Layered 后端仍未建立。
+- 首轮完整/降级细节层统一为 32 格激活半径；后续僵尸/骷髅批次已实现按玩家距离划分的完整 16 格/降级 32 格差异，见[主世界僵尸与骷髅实现记录](overworld-zombie-skeleton.md)。
 - 原生 Brain 移动叠加默认关闭，开启前不能视为通过原版对照。
-- 本轮记录仅覆盖末地与下界；后续已推进主世界僵尸类与骷髅类（见[主世界僵尸与骷髅实现记录](overworld-zombie-skeleton.md)），其余主世界种族、组合怪物与事件待后续批次推进。
+- 本轮记录仅覆盖末地与下界；后续已推进主世界僵尸类、骷髅类与刌民（见[主世界僵尸与骷髅实现记录](overworld-zombie-skeleton.md)、[主世界刌民实现记录](overworld-illagers.md)）以及袭击角色组/幻术师入袭击，其余主世界种族、组合怪物与事件待后续批次推进。
 
 ## 8. 游戏内测试反馈（2026-12-18）
 

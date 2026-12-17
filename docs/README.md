@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
-| 当前实现 | 末地与下界首轮、主世界僵尸类与骷髅类、主世界刌民（掠夺者、卫道士、唤魔者、幻术师、劫掠兽、女巫）已实现；含完整/降级细节层、MoveControl 叠加、僵尸 Boids/首领随行、Native PathService、骷髅视线站位、袭击角色组与幻术师入袭击，见下方实现记录 |
+| 当前实现 | 末地与下界首轮、主世界僵尸类与骷髅类、主世界刌民（掠夺者、卫道士、唤魔者、幻术师、劫掠兽、女巫）已实现；含完整/降级细节层、MoveControl 叠加、僵尸 Boids/首领随行、Native PathService、骷髅视线站位、卫道士袭击门回退原版、袭击角色组、原版队长与不祥旗帜继承、幻术师入袭击，见下方实现记录 |
 | 范围 | 41 个敌对类均有专项文档或保持原版结论（39 个非 Boss；2 个 Boss 保持原版）；变种在所属种族内；组合怪物与事件单列；详见[覆盖矩阵](plans/coverage.md) |
 | 目录分类 | 专项方案用文件夹分类：`plans/overworld/`（主世界）、`plans/nether/`（下界）、`plans/end/`（末地）、`plans/boss/`（Boss）、`plans/composite/`（组合怪物）、`plans/events/`（事件） |
 | 实现记录 | [implementation/end-and-nether.md](implementation/end-and-nether.md)、[implementation/overworld-zombie-skeleton.md](implementation/overworld-zombie-skeleton.md)、[implementation/overworld-illagers.md](implementation/overworld-illagers.md) |

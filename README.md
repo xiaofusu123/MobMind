@@ -14,7 +14,7 @@ MobMind 是面向 **Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21** 的怪物 
 - 僵尸类（`zombie`、`husk`、`drowned`、`zombie_villager`、`zombified_piglin`）：`ZombieProfile`；近战、长矛、溺尸三叉戟与白天去水的原版等价驱动；成人僵尸/尸壳/僵尸村民在完整细节层启用 Boids 与既有僵尸首领随行；保留警报、破门、增援、首领属性、转换、愤怒与溺尸水陆导航。
 - 骷髅类（`skeleton`、`stray`、`bogged`、`parched`、`wither_skeleton`）：`SkeletonProfile`；持弓等价驱动（攻击间隔从实体读取）、避狼优先级、凋灵骷髅近战；遮挡超过 20 tick 时经 Native `PathService` 验证的有界视线站位；保留日照限制、箭矢效果、粉雪转换与武器切换释放。
 - 刌民：掠夺者弩攻击、卫道士近战/Johnny 与巡逻排除（袭击木门/铜门上下文释放回原版，保留原版开门/破门竞争）、唤魔者/幻术师法术姿态与施法锁定、幻术师弓、劫掠兽重近战、女巫治疗筛选/确定性自饮/投掷；六类均保留浮水、避 Creaking（唤魔者另避玩家）、目标选择与受击警报。
-- 袭击：只读 `RaidRoleService` 按 `袭击 + 波次 + 共同目标` 分配 `HOLD_RANGE`/`PRESSURE`/`FLANK`（组上限 6），并通过 NeoForge 枚举扩展追加 `MOBMIND_ILLUSIONER` 入袭击波次。
+- 袭击：只读 `RaidRoleService` 按 `袭击 + 波次 + 共同目标` 分配 `HOLD_RANGE`/`PRESSURE`/`FLANK`（组上限 6）；无存活队长或原版袭击移动 Goal 运行时释放，保留原版不祥旗帜主动拾取与队长继承；并通过 NeoForge 枚举扩展追加 `MOBMIND_ILLUSIONER` 入袭击波次。
 - 潜影贝、末影螨：按方案保持原版，不注册 GoalSelector 档案。
 
 源码审计、接入边界与未完成验收见[末地与下界实现记录](docs/implementation/end-and-nether.md)、[主世界僵尸与骷髅实现记录](docs/implementation/overworld-zombie-skeleton.md)和[主世界刌民实现记录](docs/implementation/overworld-illagers.md)。

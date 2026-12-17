@@ -200,7 +200,7 @@
 | 浮水 | `FloatGoal`（JUMP） | Core 复现 | 水中不溺水；施法期间仍生效 |
 | 目标选择 | `targetSelector` | 保留 | 受击同类警报、玩家/村民/铁傀儡、300 tick、幼年村民排除 |
 | 袭击移动/加入 | `Raider` Goals、`Raider.aiStep` | 移动 Goal 运行时不接管；加入/离开保留 | 拾旗/队长/前往袭击/村庄/庆祝/巡逻不变 |
-| 袭击生成 | `Raid.spawnGroup` + 新增 `RaiderType.ILLUSIONER` | 追加幻术师生成；见袭击 2.4 | 波次表/队长/Bossbar/成员关系与袭击文档一致 |
+| 袭击生成 | `Raid.spawnGroup` + 新增 `RaiderType.MOBMIND_ILLUSIONER` | 追加幻术师生成；见袭击 2.4 | 波次表/队长/Bossbar/成员关系与袭击文档一致 |
 | 游走/视线 | `RandomStrollGoal`/`LookAtPlayerGoal` | 无目标时释放回原版 | 无目标行为不变 |
 
 ## 7. 参数
