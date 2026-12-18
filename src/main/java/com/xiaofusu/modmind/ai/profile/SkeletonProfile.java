@@ -5,6 +5,7 @@ import java.util.List;
 import com.xiaofusu.modmind.MobMindConfig;
 import com.xiaofusu.modmind.ai.MechanicsDriver;
 import com.xiaofusu.modmind.ai.MobProfile;
+import com.xiaofusu.modmind.ai.path.PathBackend;
 import com.xiaofusu.modmind.ai.driver.BowAttackDriver;
 import com.xiaofusu.modmind.ai.driver.MeleeAttackDriver;
 import com.xiaofusu.modmind.ai.driver.SkeletonCombatDriver;
@@ -57,6 +58,11 @@ public final class SkeletonProfile implements MobProfile {
         }
 
         return !(skeleton.getMainHandItem().getItem() instanceof BowItem);
+    }
+
+    @Override
+    public PathBackend preferredPathBackend(Mob mob) {
+        return PathBackend.LAYERED;
     }
 
     @Override

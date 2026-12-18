@@ -2,9 +2,13 @@ package com.xiaofusu.modmind.ai.driver;
 
 import com.xiaofusu.modmind.MobMindConfig;
 import com.xiaofusu.modmind.ai.ActivationEngine;
+import com.xiaofusu.modmind.ai.raid.RaidSquadService;
 
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Witch;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Deterministic self-drink policy. The drink/consume flow itself stays in
@@ -28,5 +32,41 @@ public final class WitchDrinkDriver {
         }
 
         return 0.0F;
+    }
+
+    /**
+     * Vanilla swiftness self-drink when following the shared squad route.
+     * The potion, duration, use time and drinking speed modifier stay vanilla.
+     */
+    public static boolean followSwiftnessEligible(Witch witch) {
+        if (!MobMindConfig.ENABLE_RAID_SQUAD.getAsBoolean()
+                || !MobMindConfig.ENABLE_WITCH.getAsBoolean()
+                || witch.getTarget() != null
+                || witch.hasEffect(MobEffects.SPEED)
+                || !RaidSquadService.isSharedGoalRunning(witch)) {
+            return false;
+        }
+
+        Vec3 anchor = RaidSquadService.followAnchor(witch);
+        return anchor != null && witch.position().distanceToSqr(anchor) > 121.0D;
+    }
+
+    public static float swiftnessOverrideRandom(Witch witch, RandomSource random) {
+        float original = random.nextFloat();
+        if (MobMindConfig.ENABLE_TACTICAL_BRAINS.getAsBoolean()
+                && MobMindConfig.ENABLE_WITCH.getAsBoolean()
+                && ActivationEngine.isActive(witch)) {
+            return 0.0F;
+        }
+
+        return followSwiftnessEligible(witch) ? 0.0F : original;
+    }
+
+    public static LivingEntity swiftnessTarget(Witch witch, LivingEntity original) {
+        return followSwiftnessEligible(witch) ? witch : original;
+    }
+
+    public static double swiftnessDistanceSq(Witch witch, double original) {
+        return followSwiftnessEligible(witch) ? 200.0D : original;
     }
 }

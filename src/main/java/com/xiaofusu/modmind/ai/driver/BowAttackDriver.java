@@ -3,6 +3,7 @@ package com.xiaofusu.modmind.ai.driver;
 import java.util.UUID;
 
 import com.xiaofusu.modmind.ai.MechanicsDriver;
+import com.xiaofusu.modmind.ai.path.SafeMovement;
 
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.LivingEntity;
@@ -104,7 +105,11 @@ public final class BowAttackDriver implements MechanicsDriver {
             this.mob.getNavigation().stop();
             this.strafingTime++;
         } else {
-            this.mob.getNavigation().moveTo(target, SPEED_MODIFIER);
+            SafeMovement.moveToTarget(
+                    this.mob,
+                    target,
+                    SPEED_MODIFIER,
+                    SafeMovement.TargetPolicy.ranged(ATTACK_RADIUS));
             this.strafingTime = -1;
         }
 

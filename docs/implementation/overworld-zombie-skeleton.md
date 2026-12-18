@@ -88,7 +88,7 @@
 
 ### 4.4 视线站位、保留项与边界
 
-- **PathService（Native）**：`requestNative` 只调用原版 `PathNavigation.createPath` 并返回 `SUCCESS`/`UNREACHABLE` 等状态，不移动实体；10 tick 请求间隔，失败退避 20→40→80→160→320→600 tick；目标 UUID 变化重置退避。原版 `PathFinder` 在未到达目标时仍可能返回只走到最近可达节点的部分路径（`canReach() == false`）；因此空路径和不可达部分路径都记为 `UNREACHABLE` 并进入同一退避，不把部分路径当作 `SUCCESS` 安装。原版后端无法区分搜索预算耗尽，`NODE_BUDGET_EXHAUSTED` 保留为后续 Layered 后端的契约状态。不使用 worker/异步快照，路径跟随仍由 `PathNavigation` 完成。
+- **PathService（默认 Native，可选 Layered）**：默认 `requestNative` 调用原版 `PathNavigation.createPath` 并返回 `SUCCESS`/`UNREACHABLE` 等状态，不移动实体；10 tick 请求间隔，失败退避 20→40→80→160→320→600 tick；目标 UUID 变化重置退避。原版 `PathFinder` 在未到达目标时仍可能返回只走到最近可达节点的部分路径（`canReach() == false`）；因此空路径和不可达部分路径都记为 `UNREACHABLE` 并进入同一退避，不把部分路径当作 `SUCCESS` 安装。原版后端无法区分搜索预算耗尽；启用 `enableLayeredPathfinding` 且档案/实体白名单允许时，`requestNative`/`requestSafe` 可转交 `LayeredPathService` 并报告 `NODE_BUDGET_EXHAUSTED`，否则回退 Native。路径跟随仍由 `PathNavigation` 完成；Layered 的异步快照与 worker 不替代跟随器，详见 [layered-pathfinding.md](layered-pathfinding.md)。
 - **SightStance**：`seeTime` 达到 -20（连续遮挡 20 tick）且 PathService 允许请求时，用 `LandRandomPos.getPos(mob, 8, 4, predicate)` 选一个可站立的候选点，predicate 用方块视线裁剪检查目标眼睛可见性并优先离当前更近的位置；随后只向 PathService 请求这一个候选点。成功后经 `PathNavigation` 移动到该点；恢复视线、到达、目标变化/消失、路径失败或 Brain 释放时立即结束；到达后仍无视线、没有候选或路径失败都会进入 PathService 退避，不在没有新信息时重复请求；候选不采用 `getPosAway`，不会形成连续无界后撤。
 - `RestrictSunGoal` 无 Flag，Brain 接管期间继续设置 `GroundPathNavigation.setAvoidSun(true/false)`；当前寻路为 Native 后端，天然继承 `avoidSun`，不需要自定义 A* 的开关支持。
 - `FleeSunGoal`（MOVE）仅在无目标时运行；Brain 只在有目标时激活，无目标释放后由原版处理。
@@ -117,13 +117,13 @@
 - 自动化已覆盖：`MobMindGameTests` 的事件/试炼/原生叠加/组合用例；`MobMindAcceptanceGameTests` 的完整/降级切换、Flag 守护、目标快照、创造目标清理、MoveControl 安装/恢复与自定义子类跳过、叠加安全门控、Boids 邻域/邻居上限与首领 16/24 格滞回、PathService 10 tick 间隔与 20→40 tick 退避/不可达部分路径、僵尸 20 tick 近战冷却、长矛与近战武器切换、骷髅 40/20 与 Bogged 70/50（按难度从实体读取）加 20 tick 拉弓周期、溺尸 40 tick 三叉戟投掷、女巫治疗筛选静态谓词。
 - 仍需人工或更完整对照：长矛后撤路径、避狼抢占、破门 240 tick、增援与首领属性、溺尸水陆导航、僵尸村民治愈转换、视线站位结束条件与逐变种对照。
 - 逐场景人工游戏内对照。
-- 自定义 Layered/异步寻路后端（当前使用 Native，符合方案允许的默认后端）。
+- Layered/异步寻路后端（已实现为默认关闭的可选后端；性能与逐语义对照尚未完成，默认仍使用 Native）。
 
 ## 7. 与设计文档的边界
 
 - 设计文档中的原版数值、保留项与禁止项均按方案执行；本记录说明代码落点与当前验证状态。
 - 前置批已补齐：按玩家距离的完整/降级细节层、MoveControl 包装与移动叠加基座、僵尸 Boids、原版首领随行、Native PathService 与骷髅有界视线站位。
-- 僵尸/骷髅方案未要求组织协同与 Retreat；当前未建立 TeamBlackboard 角色/目标情报与自定义 Layered 后端。村庄移动与海龟蛋 Goal 在无目标时由原版运行，在有攻击目标时被更高优先级攻击/长矛 Goal 阻塞，故没有单独接入 Brain 驱动。
+- 僵尸/骷髅方案未要求组织协同与 Retreat；当前未建立 TeamBlackboard 角色/目标情报。村庄移动与海龟蛋 Goal 在无目标时由原版运行，在有攻击目标时被更高优先级攻击/长矛 Goal 阻塞，故没有单独接入 Brain 驱动。
 
 ## 8. 游戏内测试反馈（2026-12-18）
 

@@ -23,11 +23,11 @@
 
 | 种族文档 | 包含的实体/变种 | AI 家族 | 优化结论 |
 | --- | --- | --- | --- |
-| [pillager.md](overworld/pillager.md) | `pillager` | GoalSelector | 非巡逻、有目标、持弩的个体战斗；袭击角色层 |
-| [vindicator.md](overworld/vindicator.md) | `vindicator` | GoalSelector | 非 Johnny、非巡逻的近战与门机制；袭击角色层 |
-| [evoker.md](overworld/evoker.md) | `evoker` | GoalSelector/法术 | 移动/站位 + 法术等价驱动；不分配角色 |
-| [witch.md](overworld/witch.md) | `witch` | GoalSelector/药水 | 走位/治疗目标筛选/确定性自饮/投掷决策；不改属性、药水与投掷数值 |
-| [ravager.md](overworld/ravager.md) | `ravager` | GoalSelector/大型 | 重型近战；袭击中仅 `PRESSURE` |
+| [pillager.md](overworld/pillager.md) | `pillager` | GoalSelector | 非巡逻、有目标、持弩的个体战斗；袭击共享小队中的 `HOLD_RANGE` 与 Boids 队形 |
+| [vindicator.md](overworld/vindicator.md) | `vindicator` | GoalSelector | 非 Johnny、非巡逻的近战与门机制；袭击共享小队中的 `PRESSURE`/`FLANK` |
+| [evoker.md](overworld/evoker.md) | `evoker` | GoalSelector/法术 | 移动/站位 + 法术等价驱动；袭击中支援跟随，不分配战斗角色 |
+| [witch.md](overworld/witch.md) | `witch` | GoalSelector/药水 | 走位/治疗目标筛选/确定性自饮/投掷决策；袭击中支援跟随，迅捷自饮可用于跟随；不改属性、药水与投掷数值 |
+| [ravager.md](overworld/ravager.md) | `ravager` | GoalSelector/大型 | 重型近战；袭击共享小队中仅 `PRESSURE` |
 | [spider.md](overworld/spider.md) | `spider`、`cave_spider` | GoalSelector | 保留爬墙/跳跃/亮度规则 |
 | [silverfish.md](overworld/silverfish.md) | `silverfish` | GoalSelector/方块 | 保持原版 |
 | [guardian.md](overworld/guardian.md) | `guardian`、`elder_guardian` | GoalSelector/水下 | 水下导航与 Beam 状态机保留 |
@@ -40,7 +40,7 @@
 | [zombie.md](overworld/zombie.md) | `zombie`、`husk`、`drowned`、`zombie_villager`、`zombified_piglin` | GoalSelector | 成人僵尸/尸壳近战、长矛、村庄移动、海龟蛋、首领随行、Boids；变种单列 |
 | [skeleton.md](overworld/skeleton.md) | `skeleton`、`stray`、`bogged`、`parched`、`wither_skeleton` | GoalSelector | 持弓骷髅/流浪者；Bogged/Parched 按实体间隔；凋灵骷髅近战 |
 | [slime.md](overworld/slime.md) | `slime`、`magma_cube` | GoalSelector/跳跃 | 保持原版 |
-| [illusioner.md](overworld/illusioner.md) | `illusioner` | GoalSelector/法术/弓 | 移动/站位 + 法术/弓等价驱动；加入袭击生成；不分配角色 |
+| [illusioner.md](overworld/illusioner.md) | `illusioner` | GoalSelector/法术/弓 | 移动/站位 + 法术/弓等价驱动；加入袭击生成；支援跟随，不分配战斗角色 |
 | [giant.md](overworld/giant.md) | `giant` | 无 AI/未使用 | 明确不覆盖 |
 
 ### 2.2 下界（`nether/`）
@@ -77,7 +77,7 @@
 
 | 事件文档 | 范围 | 优化结论 | 相关对象 |
 | --- | --- | --- | --- |
-| [raid.md](events/raid.md) | 袭击、波次队长、旗帜继承、组织协同、幻术师入袭击 | 只读 Provider；角色层只在事件 + 波次队长 + 共同目标下成立；追加幻术师生成 | 掠夺者、卫道士、唤魔者、幻术师、劫掠兽、女巫；劫掠兽骑手 |
+| [raid.md](events/raid.md) | 袭击、波次队长、旗帜继承、共享穿村移动、小队与战斗角色、幻术师入袭击 | 只读 Provider；共享路线/支援跟随/Boids 队形/战斗角色不要求共同目标；追加幻术师生成 | 掠夺者、卫道士、唤魔者、幻术师、劫掠兽、女巫；劫掠兽骑手 |
 | [patrol.md](events/patrol.md) | 巡逻队/巡逻队长 | 保持原版；只读上下文，不授权角色 | 掠夺者、卫道士 |
 | [trial-spawner.md](events/trial-spawner.md) | 试炼刷怪笼、不祥试炼 | 只读 per-spawner 上下文；47 格硬约束（安全余量 45 格） | 骷髅、旋风人等试炼成员 |
 | [zombie-siege.md](events/zombie-siege.md) | 僵尸攻城 | 不建立专属 Provider/模式；使用普通僵尸档案 | 僵尸 |

@@ -3,12 +3,13 @@ package com.xiaofusu.modmind.ai.driver;
 import java.util.UUID;
 
 import com.xiaofusu.modmind.ai.MechanicsDriver;
+import com.xiaofusu.modmind.ai.path.PathEpoch;
+import com.xiaofusu.modmind.ai.path.SafeMovement;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -20,6 +21,7 @@ import org.jspecify.annotations.Nullable;
 public final class MeleeAttackDriver implements MechanicsDriver {
     public enum Tactic {
         DIRECT,
+        PRESSURE,
         FLANK
     }
 
@@ -145,7 +147,7 @@ public final class MeleeAttackDriver implements MechanicsDriver {
                     && this.pathedTargetZ == 0.0D
                     || target.distanceToSqr(this.pathedTargetX, this.pathedTargetY, this.pathedTargetZ) >= 1.0D
                     || this.mob.getRandom().nextFloat() < 0.05F;
-            if (!targetMoved) {
+            if (!targetMoved && tactic != Tactic.PRESSURE) {
                 this.tryAttack(target);
                 return;
             }
@@ -171,40 +173,18 @@ public final class MeleeAttackDriver implements MechanicsDriver {
     }
 
     private boolean moveTowardTarget(LivingEntity target, Tactic tactic) {
-        if (tactic == Tactic.FLANK && !this.mob.isWithinMeleeAttackRange(target)) {
-            Vec3 flankPoint = this.flankPoint(target);
-            if (flankPoint != null
-                    && this.mob.getNavigation().moveTo(
-                            flankPoint.x,
-                            flankPoint.y,
-                            flankPoint.z,
-                            this.speedModifier)) {
-                return true;
-            }
-        }
-
-        return this.mob.getNavigation().moveTo(target, this.speedModifier);
-    }
-
-    private @Nullable Vec3 flankPoint(LivingEntity target) {
-        double dx = this.mob.getX() - target.getX();
-        double dz = this.mob.getZ() - target.getZ();
-        double length = Math.sqrt(dx * dx + dz * dz);
-        if (length < 1.0E-4D) {
-            dx = 1.0D;
-            dz = 0.0D;
-            length = 1.0D;
-        }
-
-        dx /= length;
-        dz /= length;
-        double side = (this.mob.getId() & 1) == 0 ? 1.0D : -1.0D;
-        double offsetX = -dz * side;
-        double offsetZ = dx * side;
-        return new Vec3(
-                target.getX() + offsetX * 2.5D,
-                target.getY(),
-                target.getZ() + offsetZ * 2.5D);
+        // FLANK lateral bias is applied by the Boids layer; the driver only
+        // keeps the tactic/epoch reset and a safe approach path.
+        SafeMovement.TargetOutcome outcome = SafeMovement.moveToTarget(
+                this.mob,
+                target,
+                this.speedModifier,
+                SafeMovement.TargetPolicy.melee(),
+                new PathEpoch(0, this.tacticSource.epoch(), 0, 0));
+        return switch (outcome) {
+            case SAFE_MOVE, EDGE_MOVE, ENTER_UNSAFE, UNSUPPORTED, KEEP_CURRENT -> true;
+            case NO_PATH -> false;
+        };
     }
 
     private void tryAttack(LivingEntity target) {

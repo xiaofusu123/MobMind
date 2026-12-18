@@ -9,6 +9,7 @@
     "ChargeAttackCompositeMixin",
     "EntityCompositeMixin",
     "LeapAtTargetGoalCompositeMixin",
+    "LevelChunkPathVersionMixin",
     "MobServerAiStepMixin",
     "MobCompositeControlMixin",
     "MoveControlCompositeMixin",

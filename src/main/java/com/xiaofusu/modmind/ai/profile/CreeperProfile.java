@@ -5,6 +5,7 @@ import java.util.List;
 import com.xiaofusu.modmind.MobMindConfig;
 import com.xiaofusu.modmind.ai.MechanicsDriver;
 import com.xiaofusu.modmind.ai.MobProfile;
+import com.xiaofusu.modmind.ai.path.PathBackend;
 import com.xiaofusu.modmind.ai.driver.CreeperCombatDriver;
 import com.xiaofusu.modmind.ai.driver.FloatDriver;
 
@@ -30,6 +31,11 @@ public final class CreeperProfile implements MobProfile {
         return !(mob instanceof Creeper)
                 || !MobMindConfig.ENABLE_CREEPER.getAsBoolean()
                 || !MobMindConfig.ENABLE_TACTICAL_BRAINS.getAsBoolean();
+    }
+
+    @Override
+    public PathBackend preferredPathBackend(Mob mob) {
+        return PathBackend.LAYERED;
     }
 
     @Override

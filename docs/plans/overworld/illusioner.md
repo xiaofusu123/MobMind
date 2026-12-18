@@ -17,8 +17,9 @@
 - Brain 负责移动/站位/绕障与避让；施法姿态期间按原版停止水平导航并注视目标，Brain 不叠加水平移动。
 - 法术执行继续由原版 `SpellcasterUseSpellGoal` 子类（`IllusionerMirrorSpellGoal`、`IllusionerBlindnessSpellGoal`）完成；它们不设置 Goal Flag，Brain 的 Flag 接管不会停掉它们。`SpellcasterCastingSpellGoal`（MOVE、LOOK）被 Flag 接管停掉时，由 `SpellCastingDriver` 复现停导航、注视与清除同步法术 ID。
 - 弓由 `IllusionerBowDriver` 等价复现 `RangedBowAttackGoal(this, 0.5, 20, 15.0F)`；蓄力、间隔、精度、弹道、侧移与音效沿用原版。施法优先于弓：施法姿态期间不拉弓/射击。
-- 不改法术类型、时序、效果、弓的数值、目标选择与受击警报；不分配角色、队伍、侧翼或共享目标；不启用 Boids、Retreat 或攻击节奏控制。
-- 袭击归属：幻术师是 `Raider`；通过 `Raid.RaiderType` 扩展追加 `MOBMIND_ILLUSIONER` 加入波次（追加在 `RAVAGER` 之后，生成表见袭击 2.4）。它保留原版袭击移动 Goal、队长旗帜继承、加入/离开与 Bossbar 逻辑；本方案不把它放进组织协同角色层。
+- 不改法术类型、时序、效果、弓的数值、目标选择与受击警报；不分配战斗角色、不共享目标；作为袭击小队成员参与共享移动与支援站位。
+- Boids 可用于小队分离、聚合和支援队形，不承担侧翼偏转；不启用 Retreat 或攻击节奏控制。
+- 袭击归属：幻术师是 `Raider`；通过 `Raid.RaiderType` 扩展追加 `MOBMIND_ILLUSIONER` 加入波次（追加在 `RAVAGER` 之后，生成表见袭击 2.4）。它保留原版袭击移动 Goal、队长旗帜继承、加入/离开与 Bossbar 逻辑；不分配战斗角色，但参与共享移动与支援跟随。
 
 ## 2. 原版机制与约束（源码核对）
 
@@ -58,9 +59,9 @@
 | 4 | `IllusionerMirrorSpellGoal` | 无 | 保留运行；Brain 不接管、不重建其计时与效果 |
 | 5 | `IllusionerBlindnessSpellGoal` | 无 | 保留运行 |
 | 6 | `RangedBowAttackGoal<>(this, 0.5, 20, 15.0F)` | MOVE, LOOK | `IllusionerBowDriver` 等价复现 |
-| 8 | `RandomStrollGoal(0.6)` | MOVE | 无目标时释放回原版 |
-| 9 | `LookAtPlayerGoal(Player, 3.0, 1.0)` | LOOK | 无目标时释放回原版 |
-| 10 | `LookAtPlayerGoal(Mob, 8.0)` | LOOK | 无目标时释放回原版 |
+| 8 | `RandomStrollGoal(0.6)` | MOVE | Brain 无目标时释放；村内 active raid 由共享穿村 Goal 负责，非袭击保持原版 |
+| 9 | `LookAtPlayerGoal(Player, 3.0, 1.0)` | LOOK | Brain 无目标时释放；非袭击保持原版 |
+| 10 | `LookAtPlayerGoal(Mob, 8.0)` | LOOK | Brain 无目标时释放；非袭击保持原版 |
 
 ### 2.3 法术状态机（`SpellcasterIllager`）
 
@@ -112,20 +113,22 @@
 - 非骑乘/被骑乘/载客（`isPassenger()` / `isVehicle()`）；
 - 持有弓（任一持弓手满足原版 `isHoldingBow`）；
 - 有合法目标（只读 `getTarget()`）；
+- 无目标时不进入本 Brain；村庄内由 [袭击方案](../events/raid.md) 的共享穿村 Goal 负责支援跟随，村外由原版 `PathfindToRaidGoal` 负责；
 - 不处于正在运行的袭击/巡逻移动 Goal（`ObtainRaidLeaderBannerGoal`、`PathfindToRaidGoal`、`RaiderMoveThroughVillageGoal`、`RaiderCelebration`、`LongDistancePatrolGoal`）；
 - 处于完整细节层或降级细节层，且驱动已通过机制验收。
 
-目标消失、失去弓、骑乘/被骑乘、被拴住、noAI、进入袭击/巡逻移动 Goal、死亡/移除、离开细节层或配置关闭时释放回原版。释放时保留 `spellCastingTickCount`、`nextAttackTickCount`、`attackWarmupDelay`、`currentSpell` 与正在使用的物品状态，不重置正在进行的施法/拉弓。
+目标消失（村内 active raid 由共享穿村 Goal 负责支援跟随，村外保持原版）、失去弓、骑乘/被骑乘、被拴住、noAI、进入袭击/巡逻移动 Goal、死亡/移除、离开细节层或配置关闭时 Brain 释放。释放时保留 `spellCastingTickCount`、`nextAttackTickCount`、`attackWarmupDelay`、`currentSpell` 与正在使用的物品状态，不重置正在进行的施法/拉弓。
 
 ### 3.2 移动、站位与避让
 
 - **Core**：水域/熔岩/危险方块生存；浮水/游泳复现 `FloatGoal`（JUMP），在施法期间仍生效。
-- **Position/HOLD_RANGE**：使用原版 `PathNavigation`（Native 后端）接近有利射击/施法位置、绕障与保持视线；不进入侧翼，不使用角色层。
+- **支援站位**：使用原版 `PathNavigation`（Native 后端）接近有利射击/施法位置、绕障与保持视线；在小队中承担支援站位，不分配战斗角色、不共享目标。
+- 普通接近不得进入无可返回路线的区域；目标在不可返回区域时按 [袭击方案](../events/raid.md) 第 4 节处理（边缘射程优先，边缘打不到再允许进入）。
 - **施法锁定**：当 `spellCastingTickCount > 0` 时，按 `SpellcasterCastingSpellGoal.start` 语义停止 `PathNavigation` 水平移动并注视目标；Brain 不提交水平移动；施法姿态结束后恢复。Core 浮水/游泳不受影响。
 - **弓的移动/侧移**：由 `IllusionerBowDriver` + 控制层按原版 `RangedBowAttackGoal` 的 `seeTime`/`strafingTime`/0.5 侧移语义表达；施法期间不侧移、不拉弓。
 - **ProfileAvoidance**：等价复现 `AvoidEntityGoal<>(Creaking, 8.0, 1.0, 1.2)`：8 格触发、行走 1.0、7 格内冲刺 1.2；逃跑点按原版 `DefaultRandomPos.getPosAway` 选点并验证可达。没有玩家规避 Goal。
-- **Look**：施法期间按 `SpellcasterCastingSpellGoal` 注视 `getTarget()`，角度使用 `getMaxHeadYRot()`/`getMaxHeadXRot()`；非施法期间战斗视线由 Brain 独占；无目标时释放回原版。
-- 不启用 Boids、Retreat、队伍、角色、侧翼或目标共享。
+- **Look**：施法期间按 `SpellcasterCastingSpellGoal` 注视 `getTarget()`，角度使用 `getMaxHeadYRot()`/`getMaxHeadXRot()`；非施法期间战斗视线由 Brain 独占；无目标时 Brain 释放，村内 active raid 由共享穿村 Goal 负责。
+- Boids 可用于小队分离/聚合/支援队形，不作为第二寻路器、不承担侧翼、不改目标、不能单独把人推入无可返回区域；不启用 Retreat、战斗角色或目标共享。
 
 ### 3.3 法术驱动（`SpellCastingDriver`）
 
@@ -154,12 +157,12 @@
 
 - 目标选择、受击同类警报、300 tick unseen memory、幼年村民排除保持原版；Brain 不新增目标或传播目标。
 - 袭击中加入/离开、波次、队长、旗帜继承、`HurtByTargetGoal` 警报、Bossbar 与胜利/失败由原版维护；袭击/巡逻移动 Goal 运行时不接管。
-- 幻术师是 `Raider`，加入袭击后按原版目标选择战斗；它的档案不启用组织协同角色层，不共享目标、不分配角色。
+- 幻术师是 `Raider`，加入袭击后按原版目标选择战斗；作为小队成员参与共享移动与支援站位，但不分配战斗角色、不共享目标。
 - 不创建或晋升首领；幻术师是否成为袭击队长完全由原版 `Raid.spawnGroup` 的队长选择、`pickUpItem` 与 `ObtainRaidLeaderBannerGoal` 继承决定；Brain 不写 `patrolLeader`、旗帜或队长标记。
 
 ### 3.6 不接管的状态
 
-- 无目标时的随机游走、看向玩家、巡逻、前往袭击、村庄穿行、庆祝：保持原版。
+- 无目标时：若处于 active raid 且在村庄内，由袭击共享穿村 Goal 负责支援跟随；非袭击或无共享小队关系时，随机游走、看向玩家、巡逻、前往袭击、庆祝保持原版。
 - 正在运行的袭击/巡逻移动 Goal：不接管。
 - 骑乘/被骑乘（包括被命令/整合包放在坐骑上）、被拴住、noAI、死亡/移除、离开细节层：释放回原版。
 - 无弓：释放回原版，不接管弓攻击。
@@ -172,7 +175,7 @@
 - 目标选择、受击同类警报、300 tick unseen memory、幼年村民排除；属性、经验（5）、主手弓、掉落与生成；加入袭击后的波次/队长/旗帜/Bossbar 关系。
 - 避 `Creaking` 的 8 格触发、行走 1.0、7 格内冲刺 1.2；客户端分身/粒子/音效表现。
 - `Raider.aiStep`/`die`/`pickUpItem` 的袭击与旗帜逻辑；`Raid.joinRaid`/`applyRaidBuffs`/`finalizeSpawn` 的袭击成员创建。
-- 不启用 Boids/Retreat/角色/队伍；不新增目标或目标传播。
+- 不分配战斗角色、不共享目标、不做目标传播；可参与袭击小队共享移动、支援站位和 Boids 支援队形，但不承担 `FLANK`、不启用 Retreat。
 
 ## 5. 禁止项
 
@@ -181,7 +184,7 @@
 - 不修改隐身 1200 tick、失明 400 tick、预热（20 → 10）/施法 tick（20）/间隔（340、180）、困难条件、目标变化条件，也不合并预热与施法姿态计时。
 - 不修改弓的 0.5 速度修正、20 tick 拉弓/间隔、15 格攻击半径、侧移规则、1.6F 速度、精度、箭矢与音效；不提前或重复射击；施法期间不拉弓/射击。
 - 不修改目标选择、受击警报、袭击/巡逻移动 Goal、属性、经验、掉落、主手弓；不新增目标、警报或目标传播。
-- 不分配角色、队伍、侧翼、共享目标；不使用 Boids/Retreat。
+- 不分配战斗角色、不做目标传播、不共享目标；可参与袭击小队共享移动、支援站位和 Boids 支援队形；不承担 `FLANK`、不启用 Retreat。
 - 不修改 `Raid.RaiderType` 既有项的顺序/数量与 `getPotentialBonusSpawns` 逻辑；不改变 `Raid.spawnGroup` 的既有生成与首任队长选择；不创建/晋升队长。
 - 不修改客户端分身表现、袭击 Bossbar、胜利/失败、掉落与附魔；不写 NBT、不做同步。
 - 不把实体类型、法术类型或事件名硬编码进 Brain/寻路/团队核心；差异通过档案、Provider 与专用驱动表达。
@@ -201,7 +204,9 @@
 | 目标选择 | `targetSelector` | 保留 | 受击同类警报、玩家/村民/铁傀儡、300 tick、幼年村民排除 |
 | 袭击移动/加入 | `Raider` Goals、`Raider.aiStep` | 移动 Goal 运行时不接管；加入/离开保留 | 拾旗/队长/前往袭击/村庄/庆祝/巡逻不变 |
 | 袭击生成 | `Raid.spawnGroup` + 新增 `RaiderType.MOBMIND_ILLUSIONER` | 追加幻术师生成；见袭击 2.4 | 波次表/队长/Bossbar/成员关系与袭击文档一致 |
-| 游走/视线 | `RandomStrollGoal`/`LookAtPlayerGoal` | 无目标时释放回原版 | 无目标行为不变 |
+| 共享穿村路线与支援跟随 | 原版随机穿村；MobMind 共享路线 + 独立 MOVE Goal | 本 Brain 无目标时不接管；村内由袭击方案跟随，村外保留原版；有目标时进入支援站位 | 无目标仍跟随；不改目标；不阻塞旗帜/招募/庆典 |
+| Boids 支援队形 | 原版无；`MovementOverlay` | 仅做分离/聚合/对齐，有限转向，不替代路径 | 不脱离小队；不卡门/不进入陷阱；不承担 `FLANK` |
+| 游走/视线 | `RandomStrollGoal`/`LookAtPlayerGoal` | Brain 无目标时释放；村内 active raid 由共享穿村 Goal 负责 | 非袭击无目标行为不变；袭击小队跟随生效 |
 
 ## 7. 参数
 
@@ -215,7 +220,8 @@
 | 弓侧移 | 20 tick 重选；0.3 翻转；±0.5；0.75/0.25 × 15² | 原版 `RangedBowAttackGoal` |
 | 避 Creaking | 8 格 / 1.0 / 1.2（7 格内） | 原版 |
 | 施法优先级 | 高于弓 | 施法期间不拉弓/射击/水平移动 |
-| 角色/队伍/侧翼/Boids/Retreat | 关闭 | 不启用 |
+| 战斗角色 / 侧翼 / 目标共享 / Retreat | 关闭 | 支援移动可参与；无战斗角色、无 `FLANK`、无目标共享 |
+| Boids | 队形/间距 | 仅在小队关系中启用；不由 Boids 决定目标或进入区域 |
 | 袭击生成 | `MOBMIND_ILLUSIONER` 波次表 `{0,0,0,0,0,1,0,1}` | 追加在 `RAVAGER` 之后；无额外奖励生成 |
 
 ## 8. 验收
@@ -225,9 +231,9 @@
 - 弓：20 tick 拉弓 + 20 tick 间隔；0.5 速度修正、15 格攻击半径、`seeTime`/侧移、1.6F 速度、精度、箭矢与 `SKELETON_SHOOT` 一致；施法期间不拉弓/射击，结束后恢复；不提前射击。
 - 目标选择：受击同类警报（同具体类、排除攻击者已结盟者）、玩家/村民/铁傀儡、300 tick memory、幼年村民排除保持原版；Brain 不调用 `setTarget`。
 - 避 `Creaking`：8 格触发、行走 1.0、7 格内冲刺 1.2 与可达逃跑点保持原版。
-- 袭击：`MOBMIND_ILLUSIONER` 按波次表生成（普通第 5 波 1 只；困难第 5/7 波各 1 只；奖励波普通/困难 1 只、简单 0 只）；追加在 `RAVAGER` 之后，不改变既有类型的数量/顺序与首任队长；按原版 `joinRaid` 加入波次/Bossbar；队长死亡后按原版旗帜继承可被重新识别；不出现角色、队伍、共享目标、目标传播或额外首领创建。
+- 袭击：`MOBMIND_ILLUSIONER` 按波次表生成（普通第 5 波 1 只；困难第 5/7 波各 1 只；奖励波普通/困难 1 只、简单 0 只）；追加在 `RAVAGER` 之后，不改变既有类型的数量/顺序与首任队长；按原版 `joinRaid` 加入波次/Bossbar；队长死亡后按原版旗帜继承可被重新识别；可作为小队成员共享移动/支援站位，但不分配战斗角色、不共享目标、不做目标传播，也不创建额外首领。
 - 袭击/巡逻移动 Goal 运行时不接管；拾旗、前往袭击、村庄穿行、庆祝、巡逻与 `Raider.aiStep` 加入、Bossbar 无回归。
-- 无目标、失去弓、骑乘、被拴住、死亡、离开细节层时释放；释放保留法术/弓状态，无旧宿主/旧路径残留。
+- 无目标时 Brain 释放，村内 active raid 由共享穿村 Goal 跟随，非袭击保持原版；失去弓、骑乘、被拴住、死亡、离开细节层时释放，保留法术/弓状态，无旧宿主/旧路径残留。
 - 客户端分身/粒子/音效表现保持不变；属性、经验、掉落、附魔、生成与既有袭击规则不变。
 
 ## 9. 参考

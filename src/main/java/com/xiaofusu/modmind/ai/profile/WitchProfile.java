@@ -5,6 +5,7 @@ import java.util.List;
 import com.xiaofusu.modmind.MobMindConfig;
 import com.xiaofusu.modmind.ai.MechanicsDriver;
 import com.xiaofusu.modmind.ai.MobProfile;
+import com.xiaofusu.modmind.ai.path.PathBackend;
 import com.xiaofusu.modmind.ai.driver.FloatDriver;
 import com.xiaofusu.modmind.ai.driver.WitchThrowDriver;
 import com.xiaofusu.modmind.ai.illager.IllagerAccess;
@@ -42,6 +43,11 @@ public final class WitchProfile implements MobProfile {
         }
 
         return !this.isCombatContext(witch);
+    }
+
+    @Override
+    public PathBackend preferredPathBackend(Mob mob) {
+        return PathBackend.LAYERED;
     }
 
     @Override

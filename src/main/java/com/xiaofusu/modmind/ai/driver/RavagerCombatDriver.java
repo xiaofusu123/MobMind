@@ -2,6 +2,8 @@ package com.xiaofusu.modmind.ai.driver;
 
 import com.xiaofusu.modmind.ai.MechanicsDriver;
 import com.xiaofusu.modmind.ai.illager.IllagerAccess;
+import com.xiaofusu.modmind.ai.role.RaidRoleKind;
+import com.xiaofusu.modmind.ai.role.RaidRoleService;
 
 import net.minecraft.world.entity.monster.Ravager;
 
@@ -22,7 +24,22 @@ public final class RavagerCombatDriver implements MechanicsDriver {
                 mob,
                 1.0D,
                 true,
-                MeleeAttackDriver.AggressiveStyle.ALWAYS);
+                MeleeAttackDriver.AggressiveStyle.ALWAYS,
+                new MeleeAttackDriver.TacticSource() {
+                    @Override
+                    public MeleeAttackDriver.Tactic tactic() {
+                        RaidRoleService.Role role = RaidRoleService.roleOf(RavagerCombatDriver.this.mob);
+                        return role != null && role.kind() == RaidRoleKind.PRESSURE
+                                ? MeleeAttackDriver.Tactic.PRESSURE
+                                : MeleeAttackDriver.Tactic.DIRECT;
+                    }
+
+                    @Override
+                    public int epoch() {
+                        RaidRoleService.Role role = RaidRoleService.roleOf(RavagerCombatDriver.this.mob);
+                        return role == null ? 0 : role.epoch();
+                    }
+                });
     }
 
     @Override

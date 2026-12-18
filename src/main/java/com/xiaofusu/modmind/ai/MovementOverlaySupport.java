@@ -1,5 +1,7 @@
 package com.xiaofusu.modmind.ai;
 
+import com.xiaofusu.modmind.ai.context.ContextService;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Mob;
@@ -83,6 +85,11 @@ public final class MovementOverlaySupport {
         }
 
         if (mob.level().getBlockState(destination).is(BlockTags.FIRE)) {
+            return false;
+        }
+
+        Vec3 predictedPosition = mob.position().add(predicted);
+        if (!ContextService.withinConstraints(mob, predictedPosition)) {
             return false;
         }
 

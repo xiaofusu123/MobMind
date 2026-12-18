@@ -3,12 +3,15 @@ package com.xiaofusu.modmind.ai.driver;
 import java.util.UUID;
 
 import com.xiaofusu.modmind.ai.MechanicsDriver;
+import com.xiaofusu.modmind.ai.path.SafeMovement;
+import com.xiaofusu.modmind.ai.raid.RaidSquadService;
 
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.illager.Illusioner;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.BowItem;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -88,11 +91,28 @@ public final class IllusionerBowDriver implements MechanicsDriver {
             this.seeTime--;
         }
 
-        if (!(distanceSq > ATTACK_RADIUS_SQ) && this.seeTime >= 20) {
+        boolean inRange = !(distanceSq > ATTACK_RADIUS_SQ) && this.seeTime >= 20;
+        Vec3 anchor = inRange
+                ? RaidSquadService.supportAnchor(this.mob, target, 15.0D)
+                : null;
+        if (inRange && anchor == null) {
             this.mob.getNavigation().stop();
             this.strafingTime++;
+        } else if (inRange) {
+            SafeMovement.moveToPoint(
+                    this.mob,
+                    anchor.x,
+                    anchor.y,
+                    anchor.z,
+                    SPEED_MODIFIER,
+                    anchor);
+            this.strafingTime = -1;
         } else {
-            this.mob.getNavigation().moveTo(target, SPEED_MODIFIER);
+            SafeMovement.moveToTarget(
+                    this.mob,
+                    target,
+                    SPEED_MODIFIER,
+                    SafeMovement.TargetPolicy.ranged(15.0D));
             this.strafingTime = -1;
         }
 
@@ -144,4 +164,5 @@ public final class IllusionerBowDriver implements MechanicsDriver {
                     item -> item instanceof BowItem));
         }
     }
+
 }

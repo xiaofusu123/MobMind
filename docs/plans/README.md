@@ -17,11 +17,11 @@
 
 | 文档 | 包含变种 | AI 家族 | 优化结论 |
 | --- | --- | --- | --- |
-| [pillager.md](overworld/pillager.md) | `pillager` | GoalSelector | 非巡逻、有目标、持弩的个体战斗；袭击共同目标下组织协同角色 |
-| [vindicator.md](overworld/vindicator.md) | `vindicator` | GoalSelector | 非 Johnny、非巡逻的近战与门机制；袭击共同目标下组织协同角色 |
-| [evoker.md](overworld/evoker.md) | `evoker` | GoalSelector/法术 | 移动/站位优化；法术状态由等价驱动保留；不分配角色 |
-| [witch.md](overworld/witch.md) | `witch` | GoalSelector/药水 | 走位/治疗目标筛选/确定性自饮/投掷决策；不改属性、药水与投掷数值 |
-| [ravager.md](overworld/ravager.md) | `ravager` | GoalSelector/大型 | 重型近战；袭击共同目标下仅 `PRESSURE` |
+| [pillager.md](overworld/pillager.md) | `pillager` | GoalSelector | 非巡逻、有目标、持弩的个体战斗；袭击共享小队中的 `HOLD_RANGE` 与 Boids 队形 |
+| [vindicator.md](overworld/vindicator.md) | `vindicator` | GoalSelector | 非 Johnny、非巡逻的近战与门机制；袭击共享小队中的 `PRESSURE`/`FLANK` |
+| [evoker.md](overworld/evoker.md) | `evoker` | GoalSelector/法术 | 移动/站位优化；法术状态由等价驱动保留；袭击中支援跟随，不分配战斗角色 |
+| [witch.md](overworld/witch.md) | `witch` | GoalSelector/药水 | 走位/治疗目标筛选/确定性自饮/投掷决策；袭击中支援跟随，迅捷自饮可用于跟随；不改属性、药水与投掷数值 |
+| [ravager.md](overworld/ravager.md) | `ravager` | GoalSelector/大型 | 重型近战；袭击共享小队中仅 `PRESSURE`，Boids 队形 |
 | [spider.md](overworld/spider.md) | `spider`、`cave_spider` | GoalSelector | 保留爬墙/跳跃/亮度规则；洞穴蜘蛛单列参数 |
 | [silverfish.md](overworld/silverfish.md) | `silverfish` | GoalSelector/方块 | 保持原版 |
 | [guardian.md](overworld/guardian.md) | `guardian`、`elder_guardian` | GoalSelector/水下 | 水下导航与 Beam 状态机保留 |
@@ -34,7 +34,7 @@
 | [zombie.md](overworld/zombie.md) | `zombie`、`husk`、`drowned`、`zombie_villager`、`zombified_piglin` | GoalSelector | 成人僵尸/尸壳近战、长矛、村庄移动、海龟蛋、首领随行、Boids；变种单列 |
 | [skeleton.md](overworld/skeleton.md) | `skeleton`、`stray`、`bogged`、`parched`、`wither_skeleton` | GoalSelector | 持弓骷髅/流浪者；Bogged/Parched 按实体间隔；凋灵骷髅近战单列 |
 | [slime.md](overworld/slime.md) | `slime`、`magma_cube` | GoalSelector/跳跃 | 保持原版 |
-| [illusioner.md](overworld/illusioner.md) | `illusioner` | GoalSelector/法术/弓 | 移动/站位优化；法术与弓由等价驱动保留；加入袭击生成；不分配角色 |
+| [illusioner.md](overworld/illusioner.md) | `illusioner` | GoalSelector/法术/弓 | 移动/站位优化；法术与弓由等价驱动保留；加入袭击生成；支援跟随，不分配战斗角色 |
 | [giant.md](overworld/giant.md) | `giant` | 无 AI/未使用 | 不覆盖 |
 
 ### 1.2 下界（`nether/`）
@@ -71,7 +71,7 @@
 
 | 文档 | 范围 | 优化结论 | 相关种族/组合 |
 | --- | --- | --- | --- |
-| [raid.md](events/raid.md) | 袭击、波次队长、旗帜继承、组织协同、幻术师入袭击 | 只读 Provider；按波次识别队长；角色层以共同目标为前提；波次追加幻术师生成 | 掠夺者、卫道士、唤魔者、幻术师、劫掠兽、女巫；组合中的劫掠兽骑手 |
+| [raid.md](events/raid.md) | 袭击、波次队长、旗帜继承、共享穿村移动、小队与战斗角色、幻术师入袭击 | 只读 Provider；按波次识别队长；共享路线/支援跟随/Boids 队形/战斗角色不要求共同目标；波次追加幻术师生成 | 掠夺者、卫道士、唤魔者、幻术师、劫掠兽、女巫；组合中的劫掠兽骑手 |
 | [patrol.md](events/patrol.md) | 巡逻队/巡逻队长 | 保持原版；只读上下文，不授权角色 | 掠夺者、卫道士 |
 | [trial-spawner.md](events/trial-spawner.md) | 试炼刷怪笼、不祥试炼 | 只读 per-spawner 上下文；47 格硬约束（安全余量 45 格） | 骷髅、旋风人等试炼成员 |
 | [zombie-siege.md](events/zombie-siege.md) | 僵尸攻城 | 不建立专属 Provider/模式；使用普通僵尸档案 | 僵尸 |
@@ -83,11 +83,12 @@
 
 以下约束由多个专项共享；各文档不重复展开。
 
-### 3.1 只在有目标上下文接管
+### 3.1 目标上下文与无目标例外
 
 - 没有等价机制的无目标行为保持原版：巡逻、庆典、避日、村庄游走、逃跑、随机游走等。
 - 档案只在实体有合法目标、满足前置条件时接管；目标消失或上下文结束即释放。
 - 需要在无目标上下文接管的档案，必须先在该种族/事件文档中给出等价驱动。
+- 当前唯一已设计、尚未实现的例外是袭击的共享穿村移动 Goal：它只负责行进，不进入 Brain、不读取/写入攻击目标；村外仍由原版 `PathfindToRaidGoal` 招募和接近。其余无目标行为继续按原版。
 
 ### 3.2 接管时的目标与冷却
 
@@ -106,7 +107,9 @@
 
 - 个体型：不进入队伍，不获得角色/侧翼。
 - 群体随行：只在有档案认可的原版首领/关系时，提供有限移动锚点/共享移动任务；不共享战斗目标，不分配角色。
-- 组织协同：只在“事件 + 既有首领 + 共同目标”时，允许角色层；角色只缩小 Tactic 可选范围，不改目标/数值/攻击节奏。
+- 袭击小队（移动组织）：只在 active raid + 波次时成立；不要求共同攻击目标或目标存在，可包含无目标与支援单位；共享穿村路点、支援跟随和 Boids 队形只改变移动，不写目标。
+- 战斗角色：只在袭击小队、成员有自身合法目标、档案允许且 Brain 接管时生效；该波队长存活仍是 Brain 释放/旗帜继承的原规则，不要求共同目标；角色必须有驱动消费，只缩小站位/移动策略，不改目标/数值/攻击节奏。
+- 队长只承担旗帜与继承，不是指挥官；无队长时 Brain 释放以让旗帜继承，但无目标共享移动 Goal 不被阻塞。组合单位按一个移动所有者计入编队。
 - 各档案的上限见各自文档。
 
 ### 3.5 原生 Brain 与 Boss
@@ -123,6 +126,13 @@
 
 - 骑手 + 坐骑等组合不合并成单一 Agent/Brain；普通种族档案在骑乘/载客状态释放。
 - 组合按已确认的原版 AI 缺陷做定向修复（移动所有者、坐骑攻击、原生 Brain 干扰、速度来源、僵尸鹦鹉螺冲刺目标）；其余保持原版，详见 [组合怪物](composite/composite-mobs.md) 与[组合怪物实现记录](../implementation/composite-mobs.md)。
+
+### 3.8 安全移动
+
+- 所有受管地面移动者的普通行进、游走、站位与接近段不得进入在其自身能力下无可返回路线的区域；无返回路线不是用于“停追”的理由，仅约束普通移动/搜索目标。
+- 攻击目标在不可返回区域时：先在边缘可达位置争取让目标进入原版攻击范围；边缘仍无法命中才考虑进入，优先有返回路径，必要时也接受无返回路径；只有连进入路径都不存在时才回退，目标不清除。
+- 部分路径只能作为安全前缀，不能当作完整到达；返回性必须按实体既有能力（步高、跳跃、浮水、爬墙、开门等）验证，不能只按水深判断，也不新增传送、搭方块、挖方块或速度修改。
+- Boids 可在档案和群体关系允许时承担分离、聚合、对齐、队形和侧翼偏置（不再只做拥挤分离）；但不能单独决定进入不可返回区域，也不能替代导航。水生/飞行/攀爬/传送/原生 Brain/骑乘组合按各自能力或适配器处理。
 
 ## 4. 首领与关系来源（1.21.11 源码核对）
 
@@ -151,15 +161,17 @@ MobMind 不新增传播，但以下原版机制必须保留或由驱动等价复
 | 试炼刷怪笼成员跟踪 | `TrialSpawner.tickServer` | 存活成员超过 47 格、死亡/移除/跨维度后不再计入 `currentMobs` | 只读上下文 + 硬约束；不得把成员带出 47 格 |
 | 骑乘控制 | `Entity.startRiding` / `Mob.getControllingPassenger` / `updateControlFlags` | 乘客与坐骑的控制权分离；控制骑手通过 `Mob.getNavigation()/getMoveControl()` 委托驱动坐骑；多数 Mob 可成为控制乘客；`Ravager` 对 RAIDERS 有例外 | 按组合怪物文档的修复规则处理；普通档案在骑乘状态释放 |
 
+袭击中的跨兵种本地喊话/集火暂不实现：不新增目标传播，不写 `setTarget`。后续如要讨论，必须作为独立例外明确目标合法性、范围与回退。
+
 ## 6. 共享参数起点
 
 | 参数 | 起点 | 说明 |
 | --- | --- | --- |
 | 完整/降级/释放半径 | 16 / 32 / 32+滞回 | 见架构 |
-| 队伍上限 | 6 | 组织协同 |
-| 角色更新/最短保持 | 20 / 40 tick | 仅组织协同 |
-| 团队邻近/退出半径 | 16 / 24 格 | 群体随行/组织协同 |
-| 群体目标情报有效期 | 约 40 tick | 仅组织协同 |
+| 角色更新/最短保持 | 20 / 40 tick | 仅袭击小队战斗角色 |
+| 群体随行邻近/退出半径 | 16 / 24 格 | 群首领随行；袭击小队按事件/波次/编队台账维护 |
+| 共享穿村路点检查 | 20 tick | 仅袭击、村内、无目标；路点安全可达且可返回 |
+| 小队编队上限 | 6 | 袭击共享移动/角色；超出拆稳定编队 |
 | 失败退避上限 | 30 秒 | 路径失败 |
 | 单 Agent 路径请求间隔 | 10 tick | 失败退避 |
 

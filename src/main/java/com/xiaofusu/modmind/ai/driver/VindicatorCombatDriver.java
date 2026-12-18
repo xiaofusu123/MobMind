@@ -36,9 +36,14 @@ public final class VindicatorCombatDriver implements MechanicsDriver {
                     @Override
                     public MeleeAttackDriver.Tactic tactic() {
                         RaidRoleService.Role role = RaidRoleService.roleOf(VindicatorCombatDriver.this.mob);
-                        return role != null && role.kind() == RaidRoleKind.FLANK
-                                ? MeleeAttackDriver.Tactic.FLANK
-                                : MeleeAttackDriver.Tactic.DIRECT;
+                        if (role == null) {
+                            return MeleeAttackDriver.Tactic.DIRECT;
+                        }
+                        return switch (role.kind()) {
+                            case PRESSURE -> MeleeAttackDriver.Tactic.PRESSURE;
+                            case FLANK -> MeleeAttackDriver.Tactic.FLANK;
+                            default -> MeleeAttackDriver.Tactic.DIRECT;
+                        };
                     }
 
                     @Override

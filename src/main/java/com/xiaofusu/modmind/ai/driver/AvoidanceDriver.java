@@ -3,6 +3,8 @@ package com.xiaofusu.modmind.ai.driver;
 import java.util.List;
 import java.util.function.Predicate;
 
+import com.xiaofusu.modmind.ai.path.SafeMovement;
+
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.LivingEntity;
@@ -138,8 +140,19 @@ public final class AvoidanceDriver {
                 continue;
             }
 
-            Path avoidPath = this.mob.getNavigation().createPath(candidate.x, candidate.y, candidate.z, 0);
-            if (avoidPath == null) {
+            SafeMovement.PointOutcome outcome = SafeMovement.moveToPoint(
+                    this.mob,
+                    candidate.x,
+                    candidate.y,
+                    candidate.z,
+                    avoidTarget.walkSpeed(),
+                    nearest.getUUID());
+            if (outcome == SafeMovement.PointOutcome.KEEP_CURRENT) {
+                return false;
+            }
+
+            Path avoidPath = this.mob.getNavigation().getPath();
+            if (outcome != SafeMovement.PointOutcome.MOVED || avoidPath == null) {
                 continue;
             }
 

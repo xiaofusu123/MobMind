@@ -11,6 +11,7 @@ import com.xiaofusu.modmind.MobMind;
 import com.xiaofusu.modmind.MobMindConfig;
 import com.xiaofusu.modmind.ai.ActivationEngine;
 import com.xiaofusu.modmind.ai.MechanicsDriver;
+import com.xiaofusu.modmind.ai.MobProfiles;
 import com.xiaofusu.modmind.ai.MovementOverlaySupport;
 import com.xiaofusu.modmind.ai.context.ContextService;
 import com.xiaofusu.modmind.ai.context.PatrolContextProvider;
@@ -35,7 +36,13 @@ import com.xiaofusu.modmind.ai.driver.ZombieLeaderService;
 import com.xiaofusu.modmind.ai.driver.ZombieCombatDriver;
 import com.xiaofusu.modmind.ai.goal.WitchHealTargetGoal;
 import com.xiaofusu.modmind.ai.illager.IllagerAccess;
+import com.xiaofusu.modmind.ai.path.ChunkVersions;
+import com.xiaofusu.modmind.ai.path.LayeredPathService;
 import com.xiaofusu.modmind.ai.path.PathService;
+import com.xiaofusu.modmind.ai.path.PathSnapshot;
+import com.xiaofusu.modmind.ai.path.PathSnapshotCache;
+import com.xiaofusu.modmind.ai.path.SafeMovement;
+import com.xiaofusu.modmind.ai.raid.RaidSquadService;
 import com.xiaofusu.modmind.ai.profile.GuardianProfile;
 import com.xiaofusu.modmind.ai.profile.EndermanProfile;
 import com.xiaofusu.modmind.ai.profile.SpiderProfile;
@@ -74,6 +81,7 @@ import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.animal.nautilus.ZombieNautilus;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -111,6 +119,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.entity.TrialSpawnerBlockEntity;
 import net.minecraft.world.level.block.entity.trialspawner.TrialSpawnerStateData;
 import net.minecraft.world.phys.Vec3;
@@ -156,13 +166,23 @@ public final class MobMindAcceptanceGameTests {
     private static final int WITCH_Y = 280;
     private static final int RAID_Y = 320;
     private static final int NATIVE_Y = 360;
+    private static final int SQUAD_Y = 0;
+    private static final int VILLAGE_Y = 40;
+    private static final int PIT_Y = 168;
+    private static final int LAYERED_BUDGET_Y = 176;
+    private static final int LAYERED_Y = 184;
+    private static final int LAYERED_SNAPSHOT_Y = 192;
+    private static final int WITCH_FOLLOW_Y = 80;
+    private static final int LONG_CHASE_Y = 120;
+    private static final int RAID_APPROACH_Y = 200;
 
     private MobMindAcceptanceGameTests() {
     }
 
     public static void register(
             RegisterGameTestsEvent event,
-            TestData<Holder<TestEnvironmentDefinition>> data) {
+            TestData<Holder<TestEnvironmentDefinition>> data,
+            TestData<Holder<TestEnvironmentDefinition>> optimizationData) {
         registerTest(event, data, "base_detail_layers", MobMindAcceptanceGameTests::baseDetailLayers);
         registerTest(event, data, "base_flag_guard_and_cleanup", MobMindAcceptanceGameTests::baseFlagGuardAndCleanup);
         registerTest(event, data, "base_target_snapshot_restore", MobMindAcceptanceGameTests::baseTargetSnapshotRestore);
@@ -179,6 +199,22 @@ public final class MobMindAcceptanceGameTests {
         registerTest(event, data, "evoker_spell_casting_driver", MobMindAcceptanceGameTests::evokerSpellCastingDriver);
         registerTest(event, data, "illusioner_cast_preempts_bow", MobMindAcceptanceGameTests::illusionerCastPreemptsBow);
         registerTest(event, data, "raid_role_group", MobMindAcceptanceGameTests::raidRoleGroup);
+        registerTest(event, optimizationData, "raid_squad_decoupled_targets",
+                MobMindAcceptanceGameTests::raidSquadDecoupledTargets);
+        registerTest(event, optimizationData, "raid_village_shared_route",
+                MobMindAcceptanceGameTests::raidVillageSharedRoute);
+        registerTest(event, optimizationData, "safe_movement_returnability",
+                MobMindAcceptanceGameTests::safeMovementReturnability);
+        registerTest(event, optimizationData, "layered_path_async_basic",
+                MobMindAcceptanceGameTests::layeredPathAsyncBasic);
+        registerTest(event, optimizationData, "layered_snapshot_version",
+                MobMindAcceptanceGameTests::layeredSnapshotVersion);
+        registerTest(event, optimizationData, "raid_witch_follow_swiftness",
+                MobMindAcceptanceGameTests::raidWitchFollowSwiftness);
+        registerTest(event, optimizationData, "safe_movement_long_chase",
+                MobMindAcceptanceGameTests::safeMovementLongChase);
+        registerTest(event, optimizationData, "raid_outside_village_approach",
+                MobMindAcceptanceGameTests::raidOutsideVillageApproach);
         registerTest(event, data, "spider_light_gate", MobMindAcceptanceGameTests::spiderLightGate);
         registerTest(event, data, "guardian_beam_state_machine", MobMindAcceptanceGameTests::guardianBeamStateMachine);
         registerTest(event, data, "guardian_water_gate", MobMindAcceptanceGameTests::guardianWaterGate);
@@ -203,7 +239,11 @@ public final class MobMindAcceptanceGameTests {
             Consumer<GameTestHelper> action) {
         Identifier testId = Identifier.fromNamespaceAndPath(MobMind.MODID, name);
         Identifier functionId = Identifier.fromNamespaceAndPath(MobMind.MODID, "accept_" + name);
-        event.registerTest(testId, new DirectGameTest(functionId, data, action));
+        Consumer<GameTestHelper> wrapped = helper -> {
+            MobMindGameTests.forceTestChunks(helper);
+            action.accept(helper);
+        };
+        event.registerTest(testId, new DirectGameTest(functionId, data, wrapped));
     }
 
     private static void fillFloor(
@@ -216,6 +256,23 @@ public final class MobMindAcceptanceGameTests {
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
                 helper.setBlock(new BlockPos(x, baseY, z), Blocks.STONE);
+            }
+        }
+    }
+
+    private static void fillSolid(
+            GameTestHelper helper,
+            int minY,
+            int maxY,
+            int minX,
+            int maxX,
+            int minZ,
+            int maxZ) {
+        for (int y = minY; y <= maxY; y++) {
+            for (int x = minX; x <= maxX; x++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+                }
             }
         }
     }
@@ -1200,17 +1257,606 @@ public final class MobMindAcceptanceGameTests {
                         }
                     }
                     helper.assertTrue(
-                            withRole == RaidRoleService.MAX_GROUP_SIZE,
-                            "The role group must cap at " + RaidRoleService.MAX_GROUP_SIZE + ", got " + withRole);
+                            withRole == raiders.length - 1,
+                            "Every non-leader in a squad with its own target must receive a role, got " + withRole);
                     helper.assertTrue(
-                            pressure == 1 && flank == RaidRoleService.MAX_GROUP_SIZE - 1,
-                            "Vindicator roles must be one PRESSURE and "
-                                    + (RaidRoleService.MAX_GROUP_SIZE - 1) + " FLANK, got "
+                            pressure == 2 && flank == raiders.length - 3,
+                            "Eight vindicators split into two squads, each with one PRESSURE and the rest FLANK, got "
                                     + pressure + "/" + flank);
                     raid.removeLeader(0);
                     helper.assertTrue(
                             RaidRoleService.roleOf(raiders[1]) == null,
                             "Removing the wave leader must invalidate member roles immediately");
+                    removePlayer(helper, player);
+                })
+                .thenSucceed();
+    }
+
+    private static void raidSquadDecoupledTargets(GameTestHelper helper) {
+        int baseY = SQUAD_Y;
+        fillFloor(helper, baseY, -2, 12, -2, 5);
+        ArmorStand targetA = spawnTarget(helper, baseY, 8.5D, 0.5D);
+        ArmorStand targetB = spawnTarget(helper, baseY, 6.5D, 3.5D);
+        Raid raid = new Raid(helper.absolutePos(new BlockPos(4, baseY, 0)), Difficulty.NORMAL);
+        Pillager pillager = helper.spawn(EntityType.PILLAGER, at(baseY, 10.5D, 1.0D, 4.5D), null);
+
+        Vindicator leader = helper.spawn(EntityType.VINDICATOR, at(baseY, 0.5D, 1.0D, 0.5D), null);
+        Vindicator vindicatorA = helper.spawn(EntityType.VINDICATOR, at(baseY, 1.5D, 1.0D, 0.5D), null);
+        Vindicator vindicatorB = helper.spawn(EntityType.VINDICATOR, at(baseY, 2.5D, 1.0D, 0.5D), null);
+        Witch witch = helper.spawn(EntityType.WITCH, at(baseY, 3.5D, 1.0D, 0.5D), null);
+        Evoker evoker = helper.spawn(EntityType.EVOKER, at(baseY, 4.5D, 1.0D, 0.5D), null);
+        Illusioner illusioner = helper.spawn(EntityType.ILLUSIONER, at(baseY, 5.5D, 1.0D, 0.5D), null);
+        Raider[] raiders = {leader, vindicatorA, vindicatorB, witch, evoker, illusioner};
+        for (Raider raider : raiders) {
+            raider.setCurrentRaid(raid);
+            raider.setWave(0);
+        }
+        Raid boidsRaid = new Raid(helper.absolutePos(new BlockPos(2, baseY, 3)), Difficulty.NORMAL);
+        Vindicator boidsLeader = helper.spawn(EntityType.VINDICATOR, at(baseY, 0.5D, 1.0D, 3.5D), null);
+        Vindicator boidsMember = helper.spawn(EntityType.VINDICATOR, at(baseY, 1.5D, 1.0D, 3.5D), null);
+        boidsLeader.setCurrentRaid(boidsRaid);
+        boidsLeader.setWave(0);
+        boidsMember.setCurrentRaid(boidsRaid);
+        boidsMember.setWave(0);
+        boidsRaid.setLeader(0, boidsLeader);
+        boidsLeader.setTarget(targetB);
+        boidsMember.setTarget(targetB);
+        raid.setLeader(0, leader);
+        leader.setTarget(targetA);
+        vindicatorA.setTarget(targetA);
+        vindicatorB.setTarget(targetB);
+        ServerPlayer player = spawnPlayer(helper, baseY, 4.0D, 1.0D, 2.5D);
+        Integer[] squadIndexRef = new Integer[1];
+
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    for (Raider raider : raiders) {
+                        helper.assertTrue(
+                                RaidSquadService.isMember(raider),
+                                "Raider " + raider.getType() + " must join the squad ledger");
+                    }
+                })
+                .thenExecute(() -> {
+                    Integer squadIndex = RaidSquadService.squadIndexOf(leader);
+                    helper.assertTrue(squadIndex != null, "The squad index must be visible");
+                    squadIndexRef[0] = squadIndex;
+                    for (Raider raider : raiders) {
+                        helper.assertTrue(
+                                squadIndex.equals(RaidSquadService.squadIndexOf(raider)),
+                                "Support, no-target and different-target members must share one squad");
+                    }
+                    helper.assertTrue(
+                            RaidSquadService.squadMembers(leader).size() == raiders.length,
+                            "The squad must contain every raider type in the wave");
+                    helper.assertTrue(
+                            MobProfiles.get(EntityType.PILLAGER).allowedRaidRoles(pillager)
+                                    .equals(List.of(RaidRoleKind.HOLD_RANGE)),
+                            "Pillager must declare only the implemented HOLD_RANGE role");
+                })
+                .thenWaitUntil(() -> {
+                    RaidRoleService.Role roleA = RaidRoleService.roleOf(vindicatorA);
+                    RaidRoleService.Role roleB = RaidRoleService.roleOf(vindicatorB);
+                    helper.assertTrue(
+                            roleA != null
+                                    && roleB != null
+                                    && RaidRoleService.roleOf(boidsMember) != null,
+                            "Squad combat roles must be assigned");
+                })
+                .thenExecute(() -> {
+                    Integer squadIndex = squadIndexRef[0];
+                    helper.assertTrue(
+                            RaidRoleService.roleOf(leader) == null,
+                            "The wave leader must not receive a combat role");
+                    RaidRoleService.Role roleA = RaidRoleService.roleOf(vindicatorA);
+                    RaidRoleService.Role roleB = RaidRoleService.roleOf(vindicatorB);
+                    helper.assertTrue(
+                            roleA != null && roleB != null,
+                            "Different own targets must still receive squad combat roles");
+                    helper.assertTrue(
+                            roleA.kind() != roleB.kind()
+                                    && (roleA.kind() == RaidRoleKind.PRESSURE || roleA.kind() == RaidRoleKind.FLANK),
+                            "Two eligible vindicators must receive PRESSURE and FLANK");
+                    helper.assertTrue(
+                            RaidRoleService.roleOf(witch) == null
+                                    && RaidRoleService.roleOf(evoker) == null
+                                    && RaidRoleService.roleOf(illusioner) == null,
+                            "Support units must not receive combat roles");
+
+                    helper.assertTrue(
+                            RaidSquadService.isMember(boidsMember)
+                                    && RaidRoleService.roleOf(boidsMember) != null,
+                            "The separate Boids squad must be a Brain-controlled raid member");
+                    boidsMember.setDeltaMovement(Vec3.ZERO);
+                    RaidSquadService.applyBoids(boidsMember);
+                    helper.assertTrue(
+                            boidsMember.getDeltaMovement().horizontalDistanceSqr() > 1.0E-9D,
+                            "Squad Boids must add a bounded steering contribution");
+
+                    vindicatorB.setTarget(null);
+                    helper.assertTrue(
+                            RaidRoleService.roleOf(vindicatorB) == null,
+                            "A member target change must invalidate only its combat role");
+                    helper.assertTrue(
+                            RaidSquadService.isMember(vindicatorB)
+                                    && squadIndex.equals(RaidSquadService.squadIndexOf(vindicatorB)),
+                            "A target change must not remove the member from the squad");
+
+                    raid.removeLeader(0);
+                    helper.assertTrue(
+                            RaidRoleService.roleOf(vindicatorA) == null,
+                            "Removing the wave leader must invalidate combat roles");
+                    helper.assertTrue(
+                            RaidSquadService.isMember(vindicatorA)
+                                    && squadIndex.equals(RaidSquadService.squadIndexOf(vindicatorA)),
+                            "Leader loss must not reorder or remove squad members");
+                    removePlayer(helper, player);
+                })
+                .thenSucceed();
+    }
+
+    private static void raidVillageSharedRoute(GameTestHelper helper) {
+        int baseY = VILLAGE_Y;
+        fillFloor(helper, baseY, -2, 12, -2, 8);
+        var bedHead = Blocks.RED_BED.defaultBlockState().setValue(BedBlock.PART, BedPart.HEAD);
+        helper.setBlock(new BlockPos(2, baseY + 1, 4), bedHead);
+        helper.setBlock(new BlockPos(6, baseY + 1, 4), bedHead);
+        helper.setBlock(new BlockPos(8, baseY + 1, 6), bedHead);
+        ArmorStand target = spawnTarget(helper, baseY, 10.5D, 6.5D);
+        Raid raid = new Raid(helper.absolutePos(new BlockPos(5, baseY, 4)), Difficulty.NORMAL);
+        Vindicator[] raiders = new Vindicator[3];
+        for (int index = 0; index < raiders.length; index++) {
+            Vindicator raider = helper.spawn(
+                    EntityType.VINDICATOR,
+                    at(baseY, 0.5D + index, 1.0D, 0.5D),
+                    null);
+            raider.setCurrentRaid(raid);
+            raider.setWave(0);
+            raiders[index] = raider;
+        }
+        raid.setLeader(0, raiders[0]);
+        ServerPlayer player = spawnPlayer(helper, baseY, 5.0D, 1.0D, 2.5D);
+
+        helper.startSequence()
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    Optional<BlockPos> taken = helper.getLevel().getPoiManager().take(
+                            holder -> holder.is(PoiTypes.HOME),
+                            (holder, pos) -> true,
+                            helper.absolutePos(new BlockPos(2, baseY + 1, 4)),
+                            12);
+                    helper.assertTrue(taken.isPresent(), "Placing a bed must create an occupied HOME POI");
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(
+                            RaidSquadService.currentWaypoint(raiders[0]) != null,
+                            "The shared village route must select a waypoint");
+                    for (Vindicator raider : raiders) {
+                        helper.assertTrue(
+                                RaidSquadService.isMember(raider)
+                                        && RaidSquadService.isSharedGoalRunning(raider),
+                                "No-target raiders must follow the shared route");
+                    }
+                })
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            helper.getLevel().isVillage(raiders[1].blockPosition()),
+                            "The occupied HOME POI must establish a village section");
+                    BlockPos waypoint = RaidSquadService.currentWaypoint(raiders[0]);
+                    helper.assertTrue(waypoint != null, "The shared village route must select a waypoint");
+                    for (Vindicator raider : raiders) {
+                        helper.assertTrue(
+                                RaidSquadService.isMember(raider),
+                                "No-target raiders must still be squad members");
+                        helper.assertTrue(
+                                RaidSquadService.isSharedGoalRunning(raider),
+                                "The shared no-target goal must drive village traversal");
+                        helper.assertTrue(
+                                raider.getTarget() == null,
+                                "Shared traversal must not create an attack target");
+                        BlockPos otherWaypoint = RaidSquadService.currentWaypoint(raider);
+                        helper.assertTrue(
+                                waypoint.equals(otherWaypoint),
+                                "All squad members must follow the same shared waypoint");
+                    }
+
+                    raid.removeLeader(0);
+                })
+                .thenExecuteAfter(5, () -> {
+                    helper.assertTrue(
+                            RaidSquadService.currentWaypoint(raiders[1]) != null
+                                    && RaidSquadService.isSharedGoalRunning(raiders[1]),
+                            "Leader loss must not stop the shared village route");
+                    raiders[0].setTarget(target);
+                })
+                .thenWaitUntil(() -> helper.assertFalse(
+                        RaidSquadService.isSharedGoalRunning(raiders[0]),
+                        "A raider with an attack target must leave the shared no-target goal"))
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            !RaidSquadService.isSharedGoalRunning(raiders[0]),
+                            "A raider with an attack target must leave the shared no-target goal");
+                    helper.assertTrue(
+                            RaidSquadService.isSharedGoalRunning(raiders[1]),
+                            "Other no-target members must keep following the route");
+                    raiders[0].setTarget(null);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(
+                        RaidSquadService.isSharedGoalRunning(raiders[0]),
+                        "The shared route must resume after the target disappears"))
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            RaidSquadService.isSharedGoalRunning(raiders[0]),
+                            "The shared route must resume after the target disappears");
+                    raid.stop();
+                })
+                .thenWaitUntil(() -> helper.assertTrue(
+                        !RaidSquadService.isMember(raiders[1])
+                                && RaidSquadService.routeOf(raiders[1]) == null,
+                        "Stopping the raid must clear the squad ledger and shared route"))
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            !RaidSquadService.isMember(raiders[1])
+                                    && RaidSquadService.routeOf(raiders[1]) == null,
+                            "Stopping the raid must clear the squad ledger and shared route");
+                    removePlayer(helper, player);
+                })
+                .thenSucceed();
+    }
+
+    private static void safeMovementReturnability(GameTestHelper helper) {
+        int baseY = PIT_Y;
+        fillSolid(helper, baseY - 2, baseY, -4, 14, -4, 10);
+        for (int x = 6; x <= 8; x++) {
+            for (int z = 4; z <= 6; z++) {
+                helper.setBlock(new BlockPos(x, baseY - 1, z), Blocks.AIR);
+                helper.setBlock(new BlockPos(x, baseY, z), Blocks.AIR);
+            }
+        }
+
+        ArmorStand target = helper.spawn(
+                EntityType.ARMOR_STAND,
+                at(baseY, 7.5D, -1.0D, 5.5D),
+                null);
+        target.setNoGravity(true);
+        target.setInvulnerable(true);
+        Zombie probe = spawnZombie(helper, baseY, 2.5D, 5.5D);
+        Zombie melee = spawnZombie(helper, baseY, 1.5D, 5.5D);
+        Zombie ranged = spawnZombie(helper, baseY, 0.5D, 5.5D);
+        optOutOfActivation(helper, probe, melee, ranged);
+        melee.setTarget(target);
+
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    probe.setOnGround(true);
+                    melee.setOnGround(true);
+                    ranged.setOnGround(true);
+                    Vec3 pitTarget = helper.absoluteVec(at(baseY, 7.5D, -1.0D, 5.5D));
+                    PathService.SafeProbe probeResult = PathService.probeSafe(
+                            probe,
+                            pitTarget.x,
+                            pitTarget.y,
+                            pitTarget.z,
+                            1);
+                    helper.assertTrue(
+                            probeResult.path() != null,
+                            "A forward path into the pit must exist");
+                    helper.assertTrue(
+                            probeResult.reachedTarget() && !probeResult.returnable(),
+                            "The pit destination must be reachable but not returnable, reached="
+                                    + probeResult.reachedTarget()
+                                    + ", returnable=" + probeResult.returnable()
+                                    + ", prefix=" + probeResult.safePrefix()
+                                    + ", nodes=" + probeResult.path().getNodeCount()
+                                    + ", canReach=" + probeResult.path().canReach()
+                                    + ", end=" + probeResult.path().getEndNode());
+                    helper.assertFalse(
+                            probeResult.completeAndSafe(),
+                            "An unrecoverable destination must not be a safe complete path");
+
+                    SafeMovement.PointOutcome ordinary = SafeMovement.moveToPoint(
+                            probe,
+                            pitTarget.x,
+                            pitTarget.y,
+                            pitTarget.z,
+                            1.0D,
+                            "pit-ordinary");
+                    helper.assertTrue(
+                            ordinary == SafeMovement.PointOutcome.UNSAFE,
+                            "Ordinary movement must refuse a non-returnable destination, got " + ordinary);
+                    helper.assertTrue(
+                            probe.getNavigation().getPath() == null,
+                            "Refused ordinary movement must not install a path");
+
+                    SafeMovement.TargetOutcome enter = SafeMovement.moveToTarget(
+                            melee,
+                            target,
+                            1.0D,
+                            SafeMovement.TargetPolicy.melee());
+                    helper.assertTrue(
+                            enter == SafeMovement.TargetOutcome.ENTER_UNSAFE,
+                            "Melee must enter when no edge can reach the target, got " + enter);
+                    helper.assertTrue(
+                            melee.getNavigation().getPath() != null,
+                            "The target-entry exception must install a forward path");
+                    helper.assertTrue(
+                            melee.getTarget() == target,
+                            "Entering an unsafe area must not clear the target");
+
+                    SafeMovement.TargetOutcome edge = SafeMovement.moveToTarget(
+                            ranged,
+                            target,
+                            1.0D,
+                            SafeMovement.TargetPolicy.ranged(10.0D));
+                    helper.assertTrue(
+                            edge == SafeMovement.TargetOutcome.EDGE_MOVE,
+                            "Ranged units must prefer an attack edge over entering the pit, got " + edge);
+                    var edgePath = ranged.getNavigation().getPath();
+                    int rimY = helper.absolutePos(new BlockPos(0, baseY + 1, 0)).getY();
+                    helper.assertTrue(
+                            edgePath != null
+                                    && edgePath.getEndNode() != null
+                                    && edgePath.getEndNode().y >= rimY,
+                            "The edge path must stay at the rim, not at the pit bottom: end="
+                                    + (edgePath == null ? null : edgePath.getEndNode())
+                                    + ", rimY=" + rimY);
+                })
+                .thenSucceed();
+    }
+
+    private static void layeredPathAsyncBasic(GameTestHelper helper) {
+        int baseY = LAYERED_Y;
+        fillSolid(helper, baseY - 2, baseY, -4, 30, -4, 4);
+        fillSolid(helper, baseY + 1, baseY + 2, 6, 6, -2, 2);
+        Mob zombie = helper.spawn(EntityType.ZOMBIE_VILLAGER, at(baseY, 1.5D, 1.0D, 0.5D), null);
+        optOutOfActivation(helper, zombie);
+        boolean previous = MobMindConfig.ENABLE_LAYERED_PATHFINDING.getAsBoolean();
+        String previousTypes = MobMindConfig.LAYERED_PATHFINDING_TYPES.get();
+        int previousVisited = MobMindConfig.LAYERED_MAX_VISITED_NODES.getAsInt();
+        int previousVertical = MobMindConfig.LAYERED_VERTICAL_RADIUS.getAsInt();
+        MobMindConfig.ENABLE_LAYERED_PATHFINDING.set(true);
+        MobMindConfig.LAYERED_PATHFINDING_TYPES.set("minecraft:zombie_villager");
+        MobMindConfig.LAYERED_VERTICAL_RADIUS.set(8);
+        Vec3 target = helper.absoluteVec(at(baseY, 22.5D, 1.0D, 0.5D));
+        int budgetY = LAYERED_BUDGET_Y;
+        fillSolid(helper, budgetY - 4, budgetY, -9, 15, -9, 9);
+        for (int y = budgetY + 1; y <= budgetY + 3; y++) {
+            for (int x = 11; x <= 13; x++) {
+                for (int z = -1; z <= 1; z++) {
+                    boolean shell = x == 11 || x == 13 || z == -1 || z == 1 || y == budgetY + 3;
+                    helper.setBlock(new BlockPos(x, y, z), shell ? Blocks.STONE : Blocks.AIR);
+                }
+            }
+        }
+
+        Mob budgetZombie = helper.spawn(EntityType.ZOMBIE_VILLAGER, at(budgetY, 0.5D, 1.0D, 0.5D), null);
+        optOutOfActivation(helper, budgetZombie);
+        Vec3 budgetTarget = helper.absoluteVec(at(budgetY, 12.5D, 1.0D, 0.5D));
+
+        helper.startSequence()
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    zombie.setOnGround(true);
+                    PathService.SafeResult first = PathService.requestSafe(
+                            zombie,
+                            target.x,
+                            target.y,
+                            target.z,
+                            1,
+                            "layered-async-basic",
+                            false,
+                            LayeredPathService.Purpose.ORDINARY);
+                    helper.assertTrue(
+                            first.status() == PathService.Status.CANCELLED,
+                            "The first Layered request must be queued, got " + first.status());
+                })
+                .thenWaitUntil(() -> {
+                    PathService.SafeResult result = PathService.requestSafe(
+                            zombie,
+                            target.x,
+                            target.y,
+                            target.z,
+                            1,
+                            "layered-async-basic",
+                            false,
+                            LayeredPathService.Purpose.ORDINARY);
+                    helper.assertTrue(
+                            result.status() == PathService.Status.SUCCESS,
+                            "Waiting for a reachable Layered route, last status=" + result.status());
+                    helper.assertTrue(
+                            result.path() != null && result.path().canReach(),
+                            "A successful Layered route must reach its target");
+                    helper.assertTrue(
+                            result.path().getNodeCount() > 1,
+                            "The route must leave the start node");
+                })
+                .thenExecute(() -> {
+                    MobMindConfig.LAYERED_MAX_VISITED_NODES.set(256);
+                    budgetZombie.setOnGround(true);
+                    PathService.SafeResult first = PathService.requestSafe(
+                            budgetZombie,
+                            budgetTarget.x,
+                            budgetTarget.y,
+                            budgetTarget.z,
+                            1,
+                            "layered-budget",
+                            false,
+                            LayeredPathService.Purpose.ORDINARY);
+                    helper.assertTrue(
+                            first.status() == PathService.Status.CANCELLED,
+                            "The first budget request must be queued, got " + first.status());
+                })
+                .thenWaitUntil(() -> {
+                    PathService.SafeResult result = PathService.requestSafe(
+                            budgetZombie,
+                            budgetTarget.x,
+                            budgetTarget.y,
+                            budgetTarget.z,
+                            1,
+                            "layered-budget",
+                            false,
+                            LayeredPathService.Purpose.ORDINARY);
+                    helper.assertTrue(
+                            result.status() == PathService.Status.CANCELLED
+                                    || result.status() == PathService.Status.NODE_BUDGET_EXHAUSTED,
+                            "Budget exhaustion must not be reported as success or UNREACHABLE, got "
+                                    + result.status());
+                    helper.assertTrue(
+                            result.status() == PathService.Status.NODE_BUDGET_EXHAUSTED,
+                            "Waiting for the 256-node budget to exhaust");
+                })
+                .thenExecute(() -> {
+                    MobMindConfig.LAYERED_MAX_VISITED_NODES.set(previousVisited);
+                    budgetZombie.setOnGround(true);
+                    Vec3 preInstall = helper.absoluteVec(at(budgetY, 0.5D, 1.0D, 5.5D));
+                    SafeMovement.PointOutcome outcome = SafeMovement.moveToPoint(
+                            budgetZombie,
+                            preInstall.x,
+                            preInstall.y,
+                            preInstall.z,
+                            1.0D,
+                            "layered-preinstall");
+                    helper.assertTrue(
+                            outcome == SafeMovement.PointOutcome.KEEP_CURRENT,
+                            "The first movement request must wait for the Pre install, got " + outcome);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(
+                        budgetZombie.getNavigation().getPath() != null,
+                        "The Layered result must be installed into PathNavigation from Pre"))
+                .thenExecute(() -> {
+                    MobMindConfig.ENABLE_LAYERED_PATHFINDING.set(previous);
+                    MobMindConfig.LAYERED_PATHFINDING_TYPES.set(previousTypes);
+                    MobMindConfig.LAYERED_MAX_VISITED_NODES.set(previousVisited);
+                    MobMindConfig.LAYERED_VERTICAL_RADIUS.set(previousVertical);
+                })
+                .thenSucceed();
+    }
+
+    private static void layeredSnapshotVersion(GameTestHelper helper) {
+        int baseY = LAYERED_SNAPSHOT_Y;
+        BlockPos relative = new BlockPos(0, baseY, 0);
+        helper.setBlock(relative, Blocks.STONE);
+        ServerLevel level = helper.getLevel();
+        BlockPos absolute = helper.absolutePos(relative);
+        long before = ChunkVersions.version(level, absolute.getX() >> 4, absolute.getZ() >> 4);
+        PathSnapshot snapshot = PathSnapshotCache.capture(level, absolute, 8, 8);
+        helper.assertTrue(snapshot != null, "The loaded arena must produce a snapshot");
+        helper.assertTrue(
+                snapshot.getBlockState(absolute).is(Blocks.STONE),
+                "The snapshot must contain the original stone block");
+
+        helper.setBlock(relative, Blocks.AIR);
+        long after = ChunkVersions.version(level, absolute.getX() >> 4, absolute.getZ() >> 4);
+        helper.assertTrue(after > before, "A block write must increment the chunk version");
+        helper.assertTrue(
+                snapshot.getBlockState(absolute).is(Blocks.STONE),
+                "An immutable snapshot must not observe later writes");
+        PathSnapshot fresh = PathSnapshotCache.capture(level, absolute, 8, 8);
+        helper.assertTrue(fresh != null, "A fresh snapshot must still be capturable");
+        helper.assertTrue(
+                fresh.getBlockState(absolute).isAir(),
+                "A changed chunk must not reuse the stale cached section");
+        helper.succeed();
+    }
+
+    private static void raidOutsideVillageApproach(GameTestHelper helper) {
+        int baseY = RAID_APPROACH_Y;
+        fillFloor(helper, baseY, -2, 40, -2, 2);
+        Vindicator raider = helper.spawn(EntityType.VINDICATOR, at(baseY, 0.5D, 1.0D, 0.5D), null);
+        disableGoals(raider);
+        Raid raid = new Raid(helper.absolutePos(new BlockPos(30, baseY, 0)), Difficulty.NORMAL);
+        raider.setCurrentRaid(raid);
+        raider.setWave(0);
+        double startX = raider.getX();
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(
+                        raider.getX() > startX + 3.0D,
+                        "A stalled outside-village raider must fall back toward the raid center, x="
+                                + raider.getX() + ", startX=" + startX))
+                .thenSucceed();
+    }
+
+    private static void safeMovementLongChase(GameTestHelper helper) {
+        int baseY = LONG_CHASE_Y;
+        fillSolid(helper, baseY - 4, baseY, -2, 3, -2, 2);
+        fillSolid(helper, baseY - 4, baseY - 2, 4, 60, -2, 2);
+        ArmorStand target = helper.spawn(
+                EntityType.ARMOR_STAND,
+                at(baseY, 50.5D, -1.0D, 0.5D),
+                null);
+        target.setNoGravity(true);
+        target.setInvulnerable(true);
+        Zombie zombie = spawnZombie(helper, baseY, 0.5D, 0.5D);
+        optOutOfActivation(helper, zombie);
+        zombie.setTarget(target);
+
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    zombie.setOnGround(true);
+                    SafeMovement.TargetOutcome outcome = SafeMovement.moveToTarget(
+                            zombie,
+                            target,
+                            1.0D,
+                            SafeMovement.TargetPolicy.melee());
+                    helper.assertTrue(
+                            outcome != SafeMovement.TargetOutcome.NO_PATH,
+                            "A long target beyond the safe prefix must still be chased, got " + outcome);
+                    helper.assertTrue(
+                            zombie.getNavigation().getPath() != null,
+                            "A reachable partial forward path must be installed");
+                })
+                .thenSucceed();
+    }
+
+    private static void raidWitchFollowSwiftness(GameTestHelper helper) {
+        int baseY = WITCH_FOLLOW_Y;
+        fillFloor(helper, baseY, -2, 16, -2, 8);
+        var bedHead = Blocks.RED_BED.defaultBlockState().setValue(BedBlock.PART, BedPart.HEAD);
+        helper.setBlock(new BlockPos(13, baseY + 1, 4), bedHead);
+        helper.setBlock(new BlockPos(13, baseY + 1, 6), bedHead);
+        helper.setBlock(new BlockPos(12, baseY + 1, 7), bedHead);
+        Raid raid = new Raid(helper.absolutePos(new BlockPos(8, baseY, 4)), Difficulty.NORMAL);
+        Witch witch = helper.spawn(EntityType.WITCH, at(baseY, 1.0D, 1.0D, 3.5D), null);
+        witch.setCurrentRaid(raid);
+        witch.setWave(0);
+        witch.targetSelector.removeAllGoals(goal -> true);
+        ServerPlayer player = spawnPlayer(helper, baseY, 5.0D, 1.0D, 2.5D);
+
+        helper.startSequence()
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    Optional<BlockPos> taken = helper.getLevel().getPoiManager().take(
+                            holder -> holder.is(PoiTypes.HOME),
+                            (holder, pos) -> true,
+                            helper.absolutePos(new BlockPos(13, baseY + 1, 4)),
+                            16);
+                    helper.assertTrue(taken.isPresent(), "Placing a bed must create an occupied HOME POI");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(
+                        RaidSquadService.isMember(witch)
+                                && RaidSquadService.isSharedGoalRunning(witch),
+                        "A no-target witch must follow the shared village route: member="
+                                + RaidSquadService.isMember(witch)
+                                + ", running=" + RaidSquadService.isSharedGoalRunning(witch)
+                                + ", village=" + helper.getLevel().isVillage(witch.blockPosition())
+                                + ", route=" + RaidSquadService.routeOf(witch)
+                                + ", tick=" + witch.tickCount
+                                + ", fullDetail=" + ActivationEngine.isFullDetail(witch)
+                                + ", target=" + witch.getTarget()
+                                + ", pos=" + witch.position()))
+                .thenWaitUntil(() -> helper.assertTrue(
+                        witch.hasEffect(MobEffects.SPEED),
+                        "A separated following witch must self-drink swiftness: route="
+                                + RaidSquadService.routeOf(witch)
+                                + ", eligible=" + WitchDrinkDriver.followSwiftnessEligible(witch)
+                                + ", drinking=" + witch.isDrinkingPotion()
+                                + ", pos=" + witch.position()))
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            witch.hasEffect(MobEffects.SPEED),
+                            "Follow-state swiftness self-drink must use the vanilla effect");
                     removePlayer(helper, player);
                 })
                 .thenSucceed();
@@ -1238,7 +1884,10 @@ public final class MobMindAcceptanceGameTests {
         SpiderProfile profile = new SpiderProfile();
 
         helper.startSequence()
-                .thenIdle(4)
+                .thenWaitUntil(() -> helper.assertTrue(
+                        bright.getLightLevelDependentMagicValue() >= 0.5F
+                                && dark.getLightLevelDependentMagicValue() < 0.5F,
+                        "Spider light levels must settle"))
                 .thenExecute(() -> {
                     helper.assertTrue(
                             bright.getLightLevelDependentMagicValue() >= 0.5F,
@@ -1367,13 +2016,20 @@ public final class MobMindAcceptanceGameTests {
         GuardianProfile profile = new GuardianProfile();
 
         helper.startSequence()
-                .thenIdle(3)
+                .thenWaitUntil(() -> helper.assertTrue(
+                        wet.isInWater(),
+                        "The guardian in the pool must enter water"))
                 .thenExecute(() -> {
                     helper.assertFalse(dry.isInWater(), "The dry guardian must not be in water");
                     helper.assertFalse(
                             profile.canActivate(dry),
                             "A guardian outside water must stay vanilla");
-                    helper.assertTrue(wet.isInWater(), "The guardian in the pool must be in water");
+                    helper.assertTrue(
+                            wet.isInWater(),
+                            "The guardian in the pool must be in water: pos=" + wet.position()
+                                    + ", tick=" + wet.tickCount
+                                    + ", fluid=" + helper.getLevel().getFluidState(wet.blockPosition())
+                                    + ", block=" + helper.getLevel().getBlockState(wet.blockPosition()));
                     helper.assertTrue(
                             profile.canActivate(wet),
                             "A guardian in water must be eligible for the Brain");

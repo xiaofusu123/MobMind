@@ -4,6 +4,9 @@ import com.xiaofusu.modmind.MobMind;
 import com.xiaofusu.modmind.ai.ActivationEngine;
 import com.xiaofusu.modmind.ai.context.ContextService;
 import com.xiaofusu.modmind.ai.goal.WitchTargeting;
+import com.xiaofusu.modmind.ai.path.ChunkVersions;
+import com.xiaofusu.modmind.ai.path.LayeredPathService;
+import com.xiaofusu.modmind.ai.raid.RaidSquadService;
 import com.xiaofusu.modmind.ai.role.RaidRoleService;
 import com.xiaofusu.modmind.composite.CompositeControl;
 import com.xiaofusu.modmind.nativeai.NativeBrainManager;
@@ -15,6 +18,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
@@ -29,6 +33,7 @@ public final class MobMindEvents {
             ActivationEngine.onMobJoin(level, mob);
             CompositeControl.onMobJoin(level, mob);
             NativeBrainManager.onMobJoin(level, mob);
+            RaidSquadService.onMobJoin(level, mob);
             if (mob instanceof Witch witch) {
                 WitchTargeting.install(witch);
             }
@@ -42,6 +47,8 @@ public final class MobMindEvents {
             ContextService.onEntityLeave(level, mob);
             CompositeControl.onMobLeave(level, mob);
             NativeBrainManager.onMobLeave(level, mob);
+            RaidSquadService.onEntityLeave(level, mob);
+            LayeredPathService.onMobLeave(mob);
         }
     }
 
@@ -49,8 +56,10 @@ public final class MobMindEvents {
     public static void onLevelTick(LevelTickEvent.Pre event) {
         if (event.getLevel() instanceof ServerLevel level) {
             ContextService.onLevelTick(level);
+            LayeredPathService.onLevelTick(level);
             ActivationEngine.onLevelTick(level);
             CompositeControl.onLevelTick(level);
+            RaidSquadService.onLevelTick(level);
             RaidRoleService.onLevelTick(level);
             NativeBrainManager.onLevelTick(level);
         }
@@ -62,8 +71,17 @@ public final class MobMindEvents {
             ContextService.onLevelUnload(level);
             ActivationEngine.onLevelUnload(level);
             CompositeControl.onLevelUnload(level);
+            RaidSquadService.onLevelUnload(level);
             RaidRoleService.onLevelUnload(level);
             NativeBrainManager.onLevelUnload(level);
+            ChunkVersions.onLevelUnload(level);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onChunkUnload(ChunkEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            ChunkVersions.onChunkUnload(level, event.getChunk().getPos());
         }
     }
 }

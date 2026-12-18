@@ -3,6 +3,7 @@ package com.xiaofusu.modmind.ai.driver;
 import java.util.List;
 
 import com.xiaofusu.modmind.ai.MechanicsDriver;
+import com.xiaofusu.modmind.ai.path.SafeMovement;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntitySelector;
@@ -133,7 +134,18 @@ public final class SkeletonCombatDriver implements MechanicsDriver {
             return false;
         }
 
-        Path path = this.mob.getNavigation().createPath(candidate.x, candidate.y, candidate.z, 0);
+        SafeMovement.PointOutcome outcome = SafeMovement.moveToPoint(
+                this.mob,
+                candidate.x,
+                candidate.y,
+                candidate.z,
+                WALK_SPEED,
+                nearest.getUUID());
+        if (outcome != SafeMovement.PointOutcome.MOVED) {
+            return false;
+        }
+
+        Path path = this.mob.getNavigation().getPath();
         if (path == null) {
             return false;
         }

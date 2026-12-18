@@ -5,6 +5,7 @@ import java.util.List;
 import com.xiaofusu.modmind.MobMindConfig;
 import com.xiaofusu.modmind.ai.MechanicsDriver;
 import com.xiaofusu.modmind.ai.MobProfile;
+import com.xiaofusu.modmind.ai.path.PathBackend;
 import com.xiaofusu.modmind.ai.MovementOverlay;
 import com.xiaofusu.modmind.ai.driver.BoidsOverlay;
 import com.xiaofusu.modmind.ai.driver.DrownedCombatDriver;
@@ -53,6 +54,11 @@ public final class ZombieProfile implements MobProfile {
         }
 
         return this.isExcludedState(zombie) || !this.isTargetAllowed(zombie);
+    }
+
+    @Override
+    public PathBackend preferredPathBackend(Mob mob) {
+        return PathBackend.LAYERED;
     }
 
     @Override

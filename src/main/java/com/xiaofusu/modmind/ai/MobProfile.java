@@ -3,6 +3,7 @@ package com.xiaofusu.modmind.ai;
 import java.util.List;
 
 import com.xiaofusu.modmind.ai.context.ContextConstraint;
+import com.xiaofusu.modmind.ai.path.PathBackend;
 import com.xiaofusu.modmind.ai.role.RaidRoleKind;
 
 import net.minecraft.world.entity.LivingEntity;
@@ -51,6 +52,15 @@ public interface MobProfile {
      */
     default List<MovementOverlay> createOverlays(Mob mob) {
         return List.of();
+    }
+
+    /**
+     * Path computation backend used when the global Layered switch is enabled.
+     * Native stays the default so profiles opt in only after their ground
+     * navigation switches are expressible by the Layered backend.
+     */
+    default PathBackend preferredPathBackend(Mob mob) {
+        return PathBackend.NATIVE;
     }
 
     /**

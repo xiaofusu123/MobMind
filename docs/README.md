@@ -3,10 +3,10 @@
 | 项目 | 内容 |
 | --- | --- |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
-| 当前实现 | 末地与下界首轮、主世界僵尸类/骷髅类、主世界刌民、蜘蛛/洞穴蜘蛛、守卫者/远古守卫者、苦力怕、幻翼、旋风人/监守者/嘎枝原生 Brain 只读上下文，以及骑乘/多乘客组合怪物控制层已实现；含完整/降级细节层、MoveControl 叠加、僵尸 Boids/首领随行、Native PathService、骷髅视线站位、卫道士袭击门回退原版、袭击角色组、原版队长与不祥旗帜继承、幻术师入袭击，以及袭击/巡逻/试炼刷怪笼只读事件上下文；试炼硬约束已覆盖 AI/PathService/Boids/同笼邻居，末影人传送等未覆盖档案释放回原版；旋风人叠加在默认开启的全局开关下仅在唯一试炼成员、45 格约束满足时启用；PathService 将空路径与原版返回但未到达目标的不可达部分路径（`canReach() == false`）都按 `UNREACHABLE` 处理；GameTest 已注册 42 个 MobMind 用例（另有原版默认用例，共 43 个全部通过），覆盖事件/约束/叠加/激活/组合、通用接管基座、逐档案机制与 PathService 退避，见下方实现记录 |
+| 当前实现 | 末地与下界首轮、主世界僵尸类/骷髅类、主世界刌民、蜘蛛/洞穴蜘蛛、守卫者/远古守卫者、苦力怕、幻翼、旋风人/监守者/嘎枝原生 Brain 只读上下文，以及骑乘/多乘客组合怪物控制层已实现；含完整/降级细节层、MoveControl 叠加、僵尸 Boids/首领随行、Native PathService（含安全前缀/可返回性）、可选的 Layered/异步寻路、骷髅视线站位、卫道士袭击门回退原版、原版队长与不祥旗帜继承、幻术师入袭击，以及袭击/巡逻/试炼刷怪笼只读事件上下文；袭击小队按 `袭击 + 波次 + 稳定编队` 维护共享穿村路线、无目标移动 Goal、去共同目标战斗角色与支援跟随，小队 Boids 提供局部队形/侧翼，安全移动按可返回路径与目标进入策略处理；试炼硬约束已覆盖 AI/PathService/Boids/同笼邻居，末影人传送等未覆盖档案释放回原版；旋风人叠加在默认开启的全局开关下仅在唯一试炼成员、45 格约束满足时启用；Layered 默认关闭，使用不可变区段快照、粗层走廊/细层 A*、有界 worker、区块版本与 30 秒 TTL 校验；GameTest 已注册 50 个 MobMind 用例（另有原版默认用例，共 51 个全部通过），覆盖事件/约束/叠加/激活/组合、通用接管基座、逐档案机制、小队共享路线/角色/女巫跟随自饮、安全移动/目标进入、PathService 退避与 Layered 异步/快照版本，见下方实现记录 |
 | 范围 | 41 个敌对类均有专项文档或保持原版结论（39 个非 Boss；2 个 Boss 保持原版）；变种在所属种族内；组合怪物与事件单列；详见[覆盖矩阵](plans/coverage.md) |
 | 目录分类 | 专项方案用文件夹分类：`plans/overworld/`（主世界）、`plans/nether/`（下界）、`plans/end/`（末地）、`plans/boss/`（Boss）、`plans/composite/`（组合怪物）、`plans/events/`（事件） |
-| 实现记录 | [implementation/end-and-nether.md](implementation/end-and-nether.md)、[implementation/overworld-zombie-skeleton.md](implementation/overworld-zombie-skeleton.md)、[implementation/overworld-illagers.md](implementation/overworld-illagers.md)、[implementation/overworld-remaining.md](implementation/overworld-remaining.md)、[implementation/composite-mobs.md](implementation/composite-mobs.md)、[implementation/events.md](implementation/events.md) |
+| 实现记录 | [implementation/end-and-nether.md](implementation/end-and-nether.md)、[implementation/overworld-zombie-skeleton.md](implementation/overworld-zombie-skeleton.md)、[implementation/overworld-illagers.md](implementation/overworld-illagers.md)、[implementation/overworld-remaining.md](implementation/overworld-remaining.md)、[implementation/composite-mobs.md](implementation/composite-mobs.md)、[implementation/raid-squad.md](implementation/raid-squad.md)、[implementation/layered-pathfinding.md](implementation/layered-pathfinding.md)、[implementation/events.md](implementation/events.md) |
 | 约束 | 方案文档只做设计决策；代码状态与实现记录单独维护 |
 
 ## 阅读顺序
@@ -21,13 +21,15 @@
 
 | 位置 | 内容 |
 | --- | --- |
-| [architecture/optimization-directions.md](architecture/optimization-directions.md) | 优化方向稿：参数调优、性能成本与预算、Retreat/Layered/TeamBlackboard/角色细化、文档与验收阶段；不实施源码修改 |
+| [architecture/optimization-directions.md](architecture/optimization-directions.md) | 优化方向稿：参数调优、性能成本与预算、袭击小队/Boids 队形、安全移动、Retreat、Layered/异步（可选实现，性能待验收）、角色细化、文档与验收阶段 |
 | [implementation/end-and-nether.md](implementation/end-and-nether.md) | 末地与下界首轮实现：代码边界、源码审计、驱动、访问器与验证状态 |
 | [implementation/overworld-zombie-skeleton.md](implementation/overworld-zombie-skeleton.md) | 主世界僵尸与骷髅实现：档案、驱动、激活/释放、访问器、验证与未启用项 |
 | [implementation/overworld-illagers.md](implementation/overworld-illagers.md) | 主世界刌民实现：六类档案与驱动、袭击角色组、幻术师枚举扩展、访问器/Mixin、验证与边界 |
 | [implementation/overworld-remaining.md](implementation/overworld-remaining.md) | 主世界剩余种族实现：蜘蛛/守卫者/苦力怕/幻翼档案与驱动、旋风人/监守者/嘎枝只读原生 Brain 上下文、访问器与未启用项 |
 | [implementation/composite-mobs.md](implementation/composite-mobs.md) | 组合怪物实现：五种原版组合的控制层、移动吸收、鸡骑士速度来源、骆驼 Brain 抑制、僵尸鹦鹉螺只读目标上下文、Mixin 登记与验证状态 |
 | [implementation/events.md](implementation/events.md) | 事件实现：ContextService、袭击/巡逻/试炼刷怪笼只读 Provider、试炼硬约束与旋风人叠加接入、僵尸攻城/增援不建 Provider 的决策与验证状态 |
+| [implementation/raid-squad.md](implementation/raid-squad.md) | 袭击小队实现：成员台账、共享穿村路线、无目标 Goal 优先级、去共同目标角色、支援跟随与女巫自饮、小队 Boids、安全移动与目标进入、测试与边界 |
+| [implementation/layered-pathfinding.md](implementation/layered-pathfinding.md) | Layered/异步寻路实现：配置开关、不可变快照与区块版本、粗层/细层 A*、worker/预算、失败分类与退避、缓存、测试及尚未完成项 |
 | [architecture/mob-ai.md](architecture/mob-ai.md) | 原版基线、源码约束、总体架构、控制层、寻路服务、协同框架、扩展点、性能与验收框架 |
 | `plans/overworld/` | 主世界种族：掠夺者、卫道士、唤魔者、幻术师、女巫、劫掠兽、蜘蛛、蠹虫、守卫者、苦力怕、幻翼、恼鬼、旋风人、监守者、嘎枝、僵尸、骷髅、史莱姆、巨人 |
 | `plans/nether/` | 下界种族：猪灵、疣猪兽、烈焰人、恶魂 |

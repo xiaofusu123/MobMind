@@ -5,7 +5,7 @@
 | 范围 | 袭击、巡逻、试炼刷怪笼与不祥试炼的只读上下文；僵尸攻城与僵尸增援的既有边界 |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
 | 设计依据 | [怪物 AI 架构](../architecture/mob-ai.md)、[袭击](../plans/events/raid.md)、[巡逻](../plans/events/patrol.md)、[试炼刷怪笼](../plans/events/trial-spawner.md)、[僵尸攻城](../plans/events/zombie-siege.md)、[僵尸增援](../plans/events/zombie-reinforcements.md) |
-| 状态 | 已编译、构建；开发专用服务器启动冒烟通过（`Done (4.071s)`）；GameTest 共注册 42 个 MobMind 用例（另有原版默认用例，共 43 个全部通过）；新增覆盖巡逻/袭击优先级、Provider 实体离开/方块移除清理与原生 Brain 只读断言；游戏内逐事件对照待补 |
+| 状态 | 已编译、构建；开发专用服务器启动冒烟通过；GameTest 共注册 50 个 MobMind 用例（另有原版默认用例，共 51 个全部通过）；袭击小队/共享穿村/安全移动见 [raid-squad.md](raid-squad.md)，Layered/异步寻路见 [layered-pathfinding.md](layered-pathfinding.md)；游戏内逐事件对照待补 |
 
 ## 1. 代码边界
 
@@ -16,12 +16,13 @@
 | `ai/context/ContextProvider` | Provider 接口：上下文、约束、拒绝 Brain 激活、关卡 tick、实体离开与关卡卸载回调 |
 | `ai/context/ContextService` | Provider 注册表与关卡生命周期；按 Pre 顺序刷新、按实体离开清理、按关卡卸载丢弃；不扫描世界 |
 | `ai/context/RaidContextProvider`、`RaidEventContext` | 只读袭击上下文：当前 Raid、波次、波次队长、存活状态、袭击阶段、中心、目标 UUID、epoch |
+| `ai/raid/RaidSquadService`、`SharedRaidVillageGoal` | 袭击成员台账、共享穿村路点、无目标移动 Goal、小队 Boids 与支援锚点 |
 | `ai/context/PatrolContextProvider`、`PatrolEventContext` | 只读巡逻上下文：是否巡逻、巡逻队长、巡逻点、可加入巡逻、是否 active raid、epoch |
 | `ai/context/TrialSpawnerContextProvider`、`TrialSpawnerSnapshot`、`TrialMemberContext` | 按刷怪笼索引的只读上下文：`pack()` 成员/玩家/冷却/总数、状态、不祥、epoch、45 格硬约束 |
 | `ai/MobProfile`、`ai/ActivationEngine` | 默认声明支持硬约束；末影人因传送未被守卫覆盖而显式返回 false；归属不明时拒绝 Brain 激活 |
-| `mixin/MobServerAiStepMixin` | `serverAiStep` 末尾在叠加后钳制速度，`aiStep` 末尾校正最终位置；仅对 MobMind 管理的约束对象执行 |
+| `mixin/MobServerAiStepMixin` | `serverAiStep` 末尾应用小队 Boids、钳制速度，`aiStep` 末尾校正最终位置；仅对 MobMind 管理的约束对象执行 |
 | `ai/driver/BoidsOverlay` | 同笼成员优先作为 Boids 邻居来源，仍受原档案/配置门控 |
-| `ai/path/PathService` | Native 路径请求会拒绝不可达部分路径（`canReach()==false`）与包含约束外节点的路径 |
+| `ai/path/PathService`、`ReturnPathChecker`、`SafeMovement` | `requestNative` 继续拒绝不可达部分路径与约束外节点；`requestSafe`/`probeSafe` 区分完整、安全前缀与不可返回终点，供共享路线和目标进入策略使用 |
 | `ai/illager/IllagerAccess` | 袭击和巡逻的既有档案前置统一改用只读 Provider |
 | `nativeai/NativeBrainContext`、`BreezeNativeProfile`、`NativeBrainManager` | 旋风人只读试炼成员上下文；叠加仅在唯一成员与 45 格约束下允许，并在叠加输出前再次校验 |
 | `mixin/BlockEntityTrialSpawnerMixin` | 在 `BlockEntity.setLevel`/`setRemoved` 登记/注销 `TrialSpawnerBlockEntity`；其他方块实体立即返回 |
@@ -40,7 +41,9 @@
 - 波次队长只取 `Raid.getLeader(raider.getWave())`，`leaderAlive` 要求存在、存活且未移除；不以旗帜外观、血量、名称或 `isCaptain()` 替代。
 - 输出 `active`、`stopped`、`over`、`betweenWaves`、`firstWaveSpawned`、`started`、`groupsSpawned`、`totalRaidersAlive`、`center`，以及只读的目标 UUID/存活状态。
 - `IllagerAccess.hasUsableRaidContext` 改用 Provider：无当前袭击时仍是个体战斗；active raid 必须未结束且当前波次有存活队长。无队长时原来的旗帜继承与 `ObtainRaidLeaderBannerGoal` 仍有机会运行。
-- 成员聚合与 `HOLD_RANGE`/`PRESSURE`/`FLANK` 仍由现有 `RaidRoleService` 执行：它从 `ActivationEngine.activeMobs(level)` 取完整细节层活跃成员，再按 `Raid`、`getWave()` 与成员自己的 `getTarget()` 分组。Provider 不读取 `Raid` 私有集合，不写目标。
+- 袭击组织不再只从 `ActivationEngine.activeMobs(level)` 取成员：`RaidSquadService` 由 `Raider` 自注册维护 `Raid + 波次 + 稳定编队`，无目标/支援/骑手组合也可入队；成员自己的 `getTarget()` 只用于战斗角色资格，不再作为分组键，不在成员间复制目标。Provider 不读取 `Raid` 私有集合，不写目标。
+- `RaidRoleService` 按小队分配 `HOLD_RANGE`/`PRESSURE`/`FLANK`；Brain 活跃、自身合法目标、存活队长、非队长本人仍是角色条件。队长死亡/移除只使战斗角色失效，不中断共享穿村；原版目标选择、旗帜继承与波次生成不变。
+- 共享穿村路点、成员到达/失败推进、Goal 优先级（旗帜/战斗/施法/门优先，原版穿村/巡逻与随机游走让路）与支援跟随细节见 [raid-squad.md](raid-squad.md)。
 - 袭击生成、队长继承、劫掠兽骑手、Bossbar、胜利/失败、掉落和 `MOBMIND_ILLUSIONER` 枚举追加未改动。
 
 ## 4. 巡逻上下文
@@ -80,7 +83,7 @@
 - 硬约束守卫：
   - `MobServerAiStepMixin` 在 `serverAiStep` 末尾、`travel` 之前调用 `ContextService.enforceMovementConstraints`，按完整位移、仅水平、仅垂直尝试保留不越界的速度，否则清零；
   - 同一 Mixin 在 `aiStep` 末尾调用 `ContextService.enforcePositionConstraints`，若碰撞/推动仍使实体越界，将其投影回约束球面；
-  - `PathService.requestNative` 通过 `ContextService.constraintsFor` 检查路径节点，任一节点越界则按失败退避，不返回路径；
+  - `PathService.requestNative`/`requestSafe`/`probeSafe` 通过 `ContextService.constraintsFor` 检查路径节点，越界节点会截断安全前缀或在严格请求中按失败退避；
   - `BoidsOverlay` 对试炼成员优先选择同一 `spawnerPos` 的活跃同类作为邻居，再使用其他活跃成员；不改变目标或新建议。
 - 守卫只覆盖 `ActivationEngine` 活跃 Goal Agent，以及声明支持的 Native adapter（Breeze/Piglin/Piglin Brute/Hoglin/Zoglin）；监守者/嘎枝仍严格只读，不进入守卫。
 - `NativeBrainContext` 记录 `@Nullable TrialMemberContext`；Breeze 只在它存在且当前/预测位置均在 45 格内时允许叠加。
@@ -116,7 +119,7 @@
 - `.\gradlew compileJava --offline -I build/local-repo.init.gradle`：通过。
 - `.\gradlew build --offline -I build/local-repo.init.gradle`：通过，产物 `build/libs/mobmind-1.0.0.jar`。
 - 开发专用服务器启动：最终冒烟 `Done (4.071s)`；日志确认 `mobmind.mixins.json (11)`、`BlockEntityTrialSpawnerMixin` 与 `MobServerAiStepMixin` 的守卫注入被应用，无 Mixin/AT/Provider/MobMind 异常。
-- `runGameTestServer`：42 个 MobMind 用例（另有原版默认用例，共 43 个）通过，覆盖约束数学、巡逻/袭击 Provider epoch 与队长、试炼成员/47 格失效/多刷怪笼归属不明/移除、epoch 递增、Breeze 试炼上下文、原生叠加门控、试炼成员 Brain 激活、Enderman 不支持回退、硬约束速度/位置守卫，以及鸡骑士/蜘蛛骑士/劫掠兽骑手/骆驼商队/僵尸鹦鹉螺五种组合；验收批次新增巡逻/袭击上下文优先级、实体离开清理、刷怪笼方块移除清理、只读原生适配器断言与劫掠兽骑手有/无目标移动。
+- `runGameTestServer`：50 个 MobMind 用例（另有原版默认用例，共 51 个）通过，覆盖约束数学、巡逻/袭击 Provider epoch 与队长、试炼成员/47 格失效/多刷怪笼归属不明/移除、epoch 递增、Breeze 试炼上下文、原生叠加门控、试炼成员 Brain 激活、Enderman 不支持回退、硬约束速度/位置守卫、五种组合、袭击小队去共同目标/共享穿村、女巫跟随自饮与安全移动/目标进入，以及 Layered 异步路径/快照版本；新增用例位于独立测试环境 batch，既有 42 个用例保持注册。
 
 尚未完成：
 

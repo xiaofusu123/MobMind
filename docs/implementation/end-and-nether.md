@@ -105,7 +105,7 @@
 
 ## 7. 首轮限制与后续补齐
 
-- 首轮仅启用单生物分支所需的通用基座；当时 TeamService/角色、Boids、Retreat、自定义 PathService/Layered 后端尚未接入。后续僵尸/骷髅批次已补齐完整/降级细节层、MoveControl 叠加、僵尸 Boids 与 Native PathService；刌民批次已启用袭击共同目标下的轻量角色组（`RaidRoleService`），完整 TeamBlackboard、Retreat 与 Layered 后端仍未建立。
+- 首轮仅启用单生物分支所需的通用基座；当时 TeamService/角色、Boids、Retreat、自定义 PathService/Layered 后端尚未接入。后续僵尸/骷髅批次已补齐完整/降级细节层、MoveControl 叠加、僵尸 Boids 与 Native PathService；袭击小队批次已实现去共同目标的小队台账、共享穿村、小队 Boids 与安全移动（见 [raid-squad.md](raid-squad.md)）；Layered/异步寻路已作为默认关闭的可选后端实现（见 [layered-pathfinding.md](layered-pathfinding.md)），Retreat 仍未实现。
 - 首轮完整/降级细节层统一为 32 格激活半径；后续僵尸/骷髅批次已实现按玩家距离划分的完整 16 格/降级 32 格差异，见[主世界僵尸与骷髅实现记录](overworld-zombie-skeleton.md)。
 - 原生 Brain 移动叠加现已默认开启；自动化门控与边界测试通过，但逐档案游戏内原版对照仍需继续记录。
 - 本轮记录仅覆盖末地与下界；后续已推进主世界僵尸类、骷髅类、刌民、其余主世界种族、组合怪物与袭击/巡逻/试炼刷怪笼事件（见各实现记录）。

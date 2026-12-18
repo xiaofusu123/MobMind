@@ -3,9 +3,13 @@ package com.xiaofusu.modmind.ai.driver;
 import java.util.UUID;
 
 import com.xiaofusu.modmind.ai.MechanicsDriver;
+import com.xiaofusu.modmind.ai.path.SafeMovement;
+import com.xiaofusu.modmind.ai.raid.RaidSquadService;
 
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.illager.Evoker;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -61,11 +65,50 @@ public final class EvokerApproachDriver implements MechanicsDriver {
 
         double distanceSq = this.mob.distanceToSqr(target);
         boolean hasLineOfSight = this.mob.getSensing().hasLineOfSight(target);
-        if (distanceSq > STANDOFF_DISTANCE_SQ || !hasLineOfSight) {
+        boolean inRange = distanceSq <= STANDOFF_DISTANCE_SQ && hasLineOfSight;
+        Vec3 anchor = inRange
+                ? RaidSquadService.supportAnchor(this.mob, target, 12.0D)
+                : null;
+        boolean playerNearby = RaidSquadService.hasPlayerWithin(this.mob, 9.0D);
+        if (playerNearby) {
+            this.ticksUntilNextPath = 0;
+            if (!this.mob.isPassenger()) {
+                this.mob.getNavigation().stop();
+            }
+        } else if (anchor != null) {
             this.ticksUntilNextPath--;
             if (this.ticksUntilNextPath <= 0) {
-                boolean moved = this.mob.getNavigation().moveTo(target, SPEED_MODIFIER);
-                this.ticksUntilNextPath = moved ? PATH_RETRY_TICKS : PATH_RETRY_TICKS * 2;
+                SafeMovement.PointOutcome outcome = SafeMovement.moveToPoint(
+                        this.mob,
+                        anchor.x,
+                        anchor.y,
+                        anchor.z,
+                        SPEED_MODIFIER,
+                        anchor);
+                this.ticksUntilNextPath = outcome == SafeMovement.PointOutcome.UNREACHABLE
+                        || outcome == SafeMovement.PointOutcome.UNSAFE
+                        ? PATH_RETRY_TICKS * 2
+                        : PATH_RETRY_TICKS;
+            }
+        } else if (!inRange) {
+            if (target instanceof Player && distanceSq <= 81.0D) {
+                this.ticksUntilNextPath = 0;
+                if (!this.mob.isPassenger()) {
+                    this.mob.getNavigation().stop();
+                }
+                this.mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
+                return;
+            }
+            this.ticksUntilNextPath--;
+            if (this.ticksUntilNextPath <= 0) {
+                SafeMovement.TargetOutcome outcome = SafeMovement.moveToTarget(
+                        this.mob,
+                        target,
+                        SPEED_MODIFIER,
+                        SafeMovement.TargetPolicy.ranged(12.0D));
+                this.ticksUntilNextPath = outcome == SafeMovement.TargetOutcome.NO_PATH
+                        ? PATH_RETRY_TICKS * 2
+                        : PATH_RETRY_TICKS;
             }
         } else {
             this.ticksUntilNextPath = 0;

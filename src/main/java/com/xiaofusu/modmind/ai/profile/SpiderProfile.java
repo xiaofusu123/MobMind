@@ -5,6 +5,7 @@ import java.util.List;
 import com.xiaofusu.modmind.MobMindConfig;
 import com.xiaofusu.modmind.ai.MechanicsDriver;
 import com.xiaofusu.modmind.ai.MobProfile;
+import com.xiaofusu.modmind.ai.path.PathBackend;
 import com.xiaofusu.modmind.ai.driver.FloatDriver;
 import com.xiaofusu.modmind.ai.driver.SpiderCombatDriver;
 
@@ -41,6 +42,11 @@ public final class SpiderProfile implements MobProfile {
         }
 
         return this.isBright(spider);
+    }
+
+    @Override
+    public PathBackend preferredPathBackend(Mob mob) {
+        return PathBackend.LAYERED;
     }
 
     @Override

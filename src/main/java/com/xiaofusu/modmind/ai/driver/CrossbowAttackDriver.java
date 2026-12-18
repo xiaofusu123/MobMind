@@ -3,6 +3,10 @@ package com.xiaofusu.modmind.ai.driver;
 import java.util.UUID;
 
 import com.xiaofusu.modmind.ai.MechanicsDriver;
+import com.xiaofusu.modmind.ai.path.SafeMovement;
+import com.xiaofusu.modmind.ai.raid.RaidSquadService;
+import com.xiaofusu.modmind.ai.role.RaidRoleKind;
+import com.xiaofusu.modmind.ai.role.RaidRoleService;
 
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.InteractionHand;
@@ -13,6 +17,7 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ChargedProjectiles;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -39,6 +44,7 @@ public final class CrossbowAttackDriver implements MechanicsDriver {
     private int attackDelay;
     private int updatePathDelay;
     private @Nullable UUID lastTargetId;
+    private int lastRoleEpoch;
 
     public CrossbowAttackDriver(Pillager mob) {
         this.mob = mob;
@@ -50,6 +56,7 @@ public final class CrossbowAttackDriver implements MechanicsDriver {
         this.cancelCharge();
         this.resetState();
         this.lastTargetId = this.mob.getTarget() != null ? this.mob.getTarget().getUUID() : null;
+        this.lastRoleEpoch = 0;
     }
 
     @Override
@@ -77,6 +84,14 @@ public final class CrossbowAttackDriver implements MechanicsDriver {
         }
 
         boolean hasLineOfSight = this.mob.getSensing().hasLineOfSight(target);
+        RaidRoleService.Role role = RaidRoleService.roleOf(this.mob);
+        if (role != null && role.epoch() != this.lastRoleEpoch) {
+            this.lastRoleEpoch = role.epoch();
+            this.updatePathDelay = 0;
+            if (!this.mob.isUsingItem() && !this.mob.isPassenger()) {
+                this.mob.getNavigation().stop();
+            }
+        }
         boolean wasSeeing = this.seeTime > 0;
         if (hasLineOfSight != wasSeeing) {
             this.seeTime = 0;
@@ -91,12 +106,39 @@ public final class CrossbowAttackDriver implements MechanicsDriver {
         double distanceSq = this.mob.distanceToSqr(target);
         boolean shouldApproach = (distanceSq > ATTACK_RADIUS_SQ || this.seeTime < 5)
                 && this.attackDelay == 0;
-        if (shouldApproach) {
+        boolean holdRange = role != null && role.kind() == RaidRoleKind.HOLD_RANGE;
+        if (holdRange) {
+            shouldApproach = (distanceSq > ATTACK_RADIUS_SQ || !hasLineOfSight)
+                    && this.attackDelay == 0;
+        }
+        Vec3 squadAnchor = holdRange
+                ? RaidSquadService.supportAnchor(this.mob, target, 8.0D)
+                : null;
+        boolean followSquad = holdRange
+                && squadAnchor != null
+                && distanceSq <= ATTACK_RADIUS_SQ
+                && hasLineOfSight
+                && this.attackDelay == 0;
+        if (followSquad) {
             this.updatePathDelay--;
             if (this.updatePathDelay <= 0) {
-                this.mob.getNavigation().moveTo(
+                SafeMovement.moveToPoint(
+                        this.mob,
+                        squadAnchor.x,
+                        squadAnchor.y,
+                        squadAnchor.z,
+                        this.canRun() ? SPEED_MODIFIER : SPEED_MODIFIER * 0.5D,
+                        squadAnchor);
+                this.updatePathDelay = RangedCrossbowAttackGoal.PATHFINDING_DELAY_RANGE.sample(this.mob.getRandom());
+            }
+        } else if (shouldApproach) {
+            this.updatePathDelay--;
+            if (this.updatePathDelay <= 0) {
+                SafeMovement.moveToTarget(
+                        this.mob,
                         target,
-                        this.canRun() ? SPEED_MODIFIER : SPEED_MODIFIER * 0.5D);
+                        this.canRun() ? SPEED_MODIFIER : SPEED_MODIFIER * 0.5D,
+                        SafeMovement.TargetPolicy.ranged(8.0D));
                 this.updatePathDelay = RangedCrossbowAttackGoal.PATHFINDING_DELAY_RANGE.sample(this.mob.getRandom());
             }
         } else {

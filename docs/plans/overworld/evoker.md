@@ -16,7 +16,8 @@
 - Brain 负责移动/站位/绕障与避让；施法期间按原版停止导航并注视目标，Brain 不叠加水平移动。
 - 法术状态（`spellCastingTickCount`、`nextAttackTickCount`、预热、`currentSpell` 与客户端同步、手臂姿态、声音）由等价驱动和继续运行的原版 `SpellcasterUseSpellGoal` 子类共同保留原版语义。
 - 召唤恼鬼、尖牙、羊变红三个法术 Goal 不删除、不重建；它们不设置 Goal Flag，Brain 的 Flag 接管不会停掉它们，法术执行继续由原版完成。
-- 不改法术类型/时序/伤害/生成数量/寿命/归属；不改目标选择与受击警报；不分配角色，不启用侧翼、队伍、共享目标、Boids、Retreat 或攻击节奏控制。
+- 不改法术类型/时序/伤害/生成数量/寿命/归属；不改目标选择与受击警报；不分配战斗角色、不共享目标；作为袭击小队成员参与共享移动与支援站位。
+- Boids 可用于小队分离、聚合和支援队形，不承担侧翼偏转；不启用 Retreat 或攻击节奏控制。
 - 保留避玩家/避 `Creaking`、袭击加入/离开、队长旗帜拾取与继承；不由 Brain 创建或晋升首领。
 - `SpellcasterCastingSpellGoal`（MOVE、LOOK）会被 Flag 接管停掉，其停导航、注视和同步清除必须由 `SpellCastingDriver` 补回，否则客户端法术姿态与清除时机将偏离原版。
 
@@ -60,9 +61,9 @@ Flag 守护、完整 tick 边界、目标快照/恢复、冷却重置与 PathSer
 | 4 | `EvokerSummonSpellGoal` | 无 | 保留运行；Brain 不接管、不重建其计时与效果 |
 | 5 | `EvokerAttackSpellGoal` | 无 | 保留运行 |
 | 6 | `EvokerWololoSpellGoal` | 无 | 保留运行 |
-| 8 | `RandomStrollGoal(0.6)` | MOVE | 无目标时释放回原版 |
-| 9 | `LookAtPlayerGoal(Player, 3.0, 1.0)` | LOOK | 无目标时释放回原版 |
-| 10 | `LookAtPlayerGoal(Mob, 8.0)` | LOOK | 无目标时释放回原版 |
+| 8 | `RandomStrollGoal(0.6)` | MOVE | Brain 无目标时释放；村内 active raid 由共享穿村 Goal 负责，非袭击保持原版 |
+| 9 | `LookAtPlayerGoal(Player, 3.0, 1.0)` | LOOK | Brain 无目标时释放；非袭击保持原版 |
+| 10 | `LookAtPlayerGoal(Mob, 8.0)` | LOOK | Brain 无目标时释放；非袭击保持原版 |
 
 ### 2.3 法术状态机（`SpellcasterIllager`）
 
@@ -106,21 +107,23 @@ Flag 守护、完整 tick 边界、目标快照/恢复、冷却重置与 PathSer
 - 类型为 `evoker`，存活，非 noAI，非 `isImmobile()`，未被拴住；
 - 非骑乘/被骑乘（袭击波次中由劫掠兽骑乘的唤魔者不接管）；
 - 目标存在且合法（`getTarget()` 非空且存活；只读，由原版目标选择产生）；
+- 无目标时不进入本 Brain；村庄内由 [袭击方案](../events/raid.md) 的共享穿村 Goal 负责支援跟随，村外由原版 `PathfindToRaidGoal` 负责；
 - 以下原版袭击/巡逻移动 Goal 均未运行：`ObtainRaidLeaderBannerGoal`、`PathfindToRaidGoal`、`RaiderMoveThroughVillageGoal`、`RaiderCelebration`、`LongDistancePatrolGoal`；它们停止后再按条件接管；
 - 处于完整细节层或降级细节层，且法术驱动已通过机制验收。
 
-无目标、目标失效或上述条件不成立时释放回原版；释放不修改任何法术状态。
+无目标、目标失效或上述条件不成立时 Brain 释放；村内 active raid 由 [共享穿村 Goal](../events/raid.md) 负责支援跟随，非袭击由原版接管。释放不修改任何法术状态。
 
 ### 3.2 移动与站位
 
 - **Core**：水域/熔岩/危险方块的生存移动；浮水与游泳复现 `FloatGoal`（JUMP Flag），在施法期间也保持生效。
-- **Chase/Position**：使用原版 `PathNavigation`（Native 后端）接近有利施法位置、绕障与保持站位；不进入侧翼，不使用角色层。
+- **Chase/Position**：使用原版 `PathNavigation`（Native 后端）接近有利施法位置、绕障与保持站位；不分配战斗角色，进入小队支援站位；使用自己的原版目标，不共享目标。
+- 普通接近不得进入无可返回路线的区域；目标在不可返回区域时按 [袭击方案](../events/raid.md) 第 4 节处理（边缘射程优先，边缘打不到再允许进入）。
 - **施法锁定**：当 `spellCastingTickCount > 0` 时，按原版 `SpellcasterCastingSpellGoal` 的 `start` 语义停止 `PathNavigation` 水平移动并注视目标，Brain 不提交水平移动；施法姿态结束后恢复。Core 的浮水/游泳不受此锁定影响。
 - **ProfileAvoidance**：等价复现 `AvoidEntityGoal`：
   - `Player`：检测半径 8 格（包围盒 `inflate(8, 3, 8)`、`TargetingConditions` 距离 8），逃跑点由 `DefaultRandomPos.getPosAway(mob, 16, 7, avoidPos)` 生成，行走速度 0.6，目标在 7 格内时（`distanceToSqr < 49.0`）切换到冲刺速度 1.0；
   - `Creaking`：同样参数与流程。
 - **Look**：施法期间严格按 `EvokerCastingSpellGoal` 注视 `getTarget()`，无目标时注视 `getWololoTarget()`，角度使用原版 `getMaxHeadYRot()`/`getMaxHeadXRot()`；Brain 不抢施法视线。非施法期间战斗视线由 Brain 独占，但不得改变施法注视规则。
-- 不启用 Boids、Retreat、队伍、角色、侧翼或目标共享。
+- Boids 可用于小队分离/聚合/支援队形，不作为第二寻路器、不承担侧翼、不改目标、不能单独把人推入无可返回区域；不启用 Retreat、战斗角色或目标共享。
 
 ### 3.3 法术驱动（`SpellCastingDriver`）
 
@@ -136,6 +139,7 @@ Flag 守护、完整 tick 边界、目标快照/恢复、冷却重置与 PathSer
 ### 3.4 目标与事件
 
 - 只读 `getTarget()` 与 `getWololoTarget()`；不调用 `setTarget` 新增目标或传播目标；不改变 `HurtByTargetGoal` 警报。
+- 可在 [袭击方案](../events/raid.md) 的共享小队中承担支援站位/跟随，但不获得战斗角色，也不改写成员自己的目标。
 - 目标变化/消失/死亡时，原版 UseSpell Goal 的 `canUse`/`canContinueToUse` 按原语义结束预热；`spellCastingTickCount` 仍按原版递减，不由 Brain 提前清零。
 - 保留袭击加入/离开、队长旗帜拾取与继承、bossbar 更新、庆祝与巡逻；这些 Goal 运行时不接管唤魔者。
 - 不创建或晋升首领；唤魔者是否成为袭击队长完全由原版拾旗/继承决定，Brain 不写 `patrolLeader`、旗帜或队长标记。
@@ -143,7 +147,7 @@ Flag 守护、完整 tick 边界、目标快照/恢复、冷却重置与 PathSer
 ### 3.5 不接管的状态
 
 - 骑乘/被骑乘（例如袭击中骑在劫掠兽上的唤魔者）、被拴住、noAI、死亡/移除、离开细节层：普通档案立即释放；骑乘组合由 [组合怪物](../composite/composite-mobs.md) 的修复规则处理（骑手只保留攻击/施法，不移动坐骑）。
-- 无目标时的随机游走、看向玩家、巡逻、前往袭击、村庄穿行、庆祝：保持原版。
+- 无目标时：若处于 active raid 且在村庄内，由袭击共享穿村 Goal 负责支援跟随；非袭击或无共享小队关系时，随机游走、看向玩家、巡逻、前往袭击、庆祝仍保持原版。
 - 正在运行的袭击/巡逻移动 Goal：不接管（见 3.1）。
 
 ## 4. 保留项
@@ -163,7 +167,7 @@ Flag 守护、完整 tick 边界、目标快照/恢复、冷却重置与 PathSer
 - 不写、不清零、不重置 `spellCastingTickCount`、`nextAttackTickCount`、`attackWarmupDelay`、`currentSpell`；不缩短或提前任何法术计时。
 - 不改变法术类型、尖牙伤害/延迟/位置/数量、恼鬼数量/寿命/归属/队伍、羊变色概率/颜色与目标条件。
 - 不改变 `targetSelector` 与 `HurtByTargetGoal` 警报；不新增目标、不传播目标、不把队长目标写给其他实体。
-- 不启用角色层、侧翼、队伍、共享目标、Boids、Retreat 或攻击节奏控制；不把唤魔者塞进弩/近战/长矛档案。
+- 不分配战斗角色、不共享目标、不做目标传播；可参与袭击小队共享移动、支援站位和 Boids 支援队形，但不承担 `FLANK`；不启用 Retreat 或攻击节奏控制；不把唤魔者塞进弩/近战/长矛档案。
 - 施法期间不叠加水平导航移动；不把法术预热的折半规则改成其他值；不合并预热与施法姿态计时。
 - 释放时不清除施法状态、不停止正在进行的预热/施法；不留下旧宿主、旧路径或旧驱动状态。
 - 不创建或晋升首领；不改变袭击波次、旗帜继承、掉落、装备、属性、生成。
@@ -181,8 +185,10 @@ Flag 守护、完整 tick 边界、目标快照/恢复、冷却重置与 PathSer
 | 避让 | `AvoidEntityGoal`（Player/Creaking） | ProfileAvoidance | 8 格、0.6/1.0、7 格内冲刺 |
 | 目标选择 | `targetSelector` | 保留 | 受击同类警报、玩家/村民/铁傀儡、300 tick、幼年村民排除 |
 | 浮水/游泳 | `FloatGoal`（JUMP） | Core 复现 | 水中不溺水；施法期间仍生效 |
-| 游走/视线 | `RandomStrollGoal`/`LookAtPlayerGoal` | 无目标时释放回原版 | 无目标行为不变 |
+| 游走/视线 | `RandomStrollGoal`/`LookAtPlayerGoal` | Brain 无目标时释放；村内 active raid 由共享穿村 Goal 负责 | 非袭击无目标行为不变；袭击小队跟随生效 |
 | 袭击/巡逻移动 | `ObtainRaidLeaderBannerGoal`、`PathfindToRaidGoal`、`RaiderMoveThroughVillageGoal`、`RaiderCelebration`、`LongDistancePatrolGoal` | 运行时不接管；停止后按条件接管 | 拾旗/队长/前往袭击/村庄/庆祝/巡逻不变 |
+| 共享穿村路线与支援跟随 | 原版无目标随机穿村；MobMind 共享路线 + 独立 MOVE Goal | 本 Brain 无目标时不接管；村内由袭击方案跟随，村外保留原版；有目标时进入支援站位 | 无目标仍跟随；不改目标；不阻塞旗帜/招募/庆典 |
+| Boids 支援队形 | 原版无；`MovementOverlay` | 仅做分离/聚合/对齐，有限转向，不替代路径 | 不脱离小队；不卡门/不进入陷阱；不承担 `FLANK` |
 | 袭击加入与 bossbar | `Raider.aiStep`/`Raider.hurtServer` | 保留 | 加入/离开、血条更新 |
 | 恼鬼 owner/目标 | `Evoker.considersEntityAsAlly`/`Vex` | 保留 | 与 [vex.md](vex.md) 一起验证目标复制不被破坏 |
 
@@ -202,7 +208,8 @@ Flag 守护、完整 tick 边界、目标快照/恢复、冷却重置与 PathSer
 | 尖牙近距阈值 | 距离平方 < 9.0 | 5+8 或 16 的分支 |
 | 激活半径 | 16 / 32 / 32+滞回 | 完整/降级/释放 |
 | 施法期间导航 | 停止 | Brain 不叠加水平移动 |
-| 角色/队伍/侧翼/Boids/Retreat | 关闭 | 不启用 |
+| 战斗角色 / 侧翼 / 目标共享 / Retreat | 关闭 | 支援移动可参与；无战斗角色、无 `FLANK`、无目标共享 |
+| Boids | 队形/间距 | 仅在小队关系中启用；不由 Boids 决定目标或进入区域 |
 
 ## 8. 验收
 
@@ -212,11 +219,12 @@ Flag 守护、完整 tick 边界、目标快照/恢复、冷却重置与 PathSer
 - 蓝羊范围、随机选择、变红与 `EventHooks.canEntityGrief` 门控不变。
 - 接管瞬间正在施法的唤魔者：客户端法术同步/粒子、手臂姿态、准备/施法音效不丢失；`spellCastingTickCount` 按 tick 递减，`nextAttackTickCount` 不被清/改，`attackWarmupDelay` 不重置。
 - 施法期间停止水平导航并注视 target（无 target 时 wololo target）；Core 浮水/游泳仍生效；施法结束后恢复移动；Brain 不叠加水平移动。
+- 有目标的唤魔者按自身目标留在小队支援站位；无目标时由袭击共享移动 Goal 跟随，不进入 Brain；不共享目标、不分配战斗角色；`Retreat` 关闭。
 - 目标选择：受击警报只同步给同具体类唤魔者；玩家（视线，300 tick）、村民（无视线，300 tick）、铁傀儡（无视线）与幼年村民排除保持原版；Brain 不调用 `setTarget` 发起新选择。
 - 避玩家/避 `Creaking` 的 8 格触发、逃跑点、0.6/1.0 速度与 7 格内冲刺保持原版。
-- 袭击/巡逻移动 Goal 运行时不接管；拾旗/队长/前往袭击/村庄穿行/庆祝/巡逻与 `Raider.aiStep` 加入袭击、bossbar 无回归；不出现角色层、侧翼、共享目标、目标传播；不创建或晋升首领。
+- 袭击/巡逻移动 Goal 运行时不接管；拾旗/队长/前往袭击/村庄穿行/庆祝/巡逻与 `Raider.aiStep` 加入袭击、bossbar 无回归；不出现战斗角色、共享目标、目标传播、`FLANK` 或首领创建；共享移动与 Boids 队形按袭击方案执行。
 - 骑乘劫掠兽的唤魔者、被拴住/死亡/离开细节层的唤魔者立即释放；释放不清法术状态、不留下旧宿主/旧路径。
-- 无目标时释放回原版，随机游走与看向玩家行为不变。
+- 无目标时 Brain 释放；在 active raid 村庄内由共享穿村 Goal 负责支援跟随；非袭击时随机游走与看向玩家行为不变。
 
 ## 9. 参考
 

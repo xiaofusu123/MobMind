@@ -4,12 +4,15 @@ import java.util.UUID;
 
 import com.xiaofusu.modmind.ai.MechanicsDriver;
 import com.xiaofusu.modmind.ai.goal.WitchHealTargetGoal;
+import com.xiaofusu.modmind.ai.path.SafeMovement;
+import com.xiaofusu.modmind.ai.raid.RaidSquadService;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.raid.Raider;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -74,10 +77,30 @@ public final class WitchThrowDriver implements MechanicsDriver {
             this.seeTime = 0;
         }
 
-        if (distanceSq <= ATTACK_RADIUS_SQ && this.seeTime >= 5) {
+        boolean inRange = distanceSq <= ATTACK_RADIUS_SQ && this.seeTime >= 5;
+        Vec3 anchor = inRange
+                ? RaidSquadService.supportAnchor(this.mob, target, 10.0D)
+                : null;
+        if (inRange && anchor == null) {
             this.mob.getNavigation().stop();
+        } else if (inRange) {
+            SafeMovement.PointOutcome outcome = SafeMovement.moveToPoint(
+                    this.mob,
+                    anchor.x,
+                    anchor.y,
+                    anchor.z,
+                    SPEED_MODIFIER,
+                    anchor);
+            if (outcome == SafeMovement.PointOutcome.UNREACHABLE
+                    || outcome == SafeMovement.PointOutcome.UNSAFE) {
+                this.mob.getNavigation().stop();
+            }
         } else {
-            this.mob.getNavigation().moveTo(target, SPEED_MODIFIER);
+            SafeMovement.moveToTarget(
+                    this.mob,
+                    target,
+                    SPEED_MODIFIER,
+                    SafeMovement.TargetPolicy.ranged(10.0D));
         }
 
         this.mob.getLookControl().setLookAt(target, 30.0F, 30.0F);

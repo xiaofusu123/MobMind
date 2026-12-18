@@ -79,8 +79,53 @@ public final class MobMindConfig {
             .comment("Enable the Zombie Nautilus jockey charge-target and movement-ownership fix.")
             .define("enableZombieNautilusJockey", true);
     public static final ModConfigSpec.BooleanValue ENABLE_RAID_ROLES = BUILDER
-            .comment("Enable read-only raid role groups (raid + wave + shared target) for eligible raiders.")
+            .comment("Enable read-only raid combat roles (HOLD_RANGE/PRESSURE/FLANK) for eligible Brain-controlled raiders in a stable squad.")
             .define("enableRaidRoles", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_RAID_SQUAD = BUILDER
+            .comment("Enable raid squad membership, shared village route traversal, support following and the no-target raid move goal.")
+            .define("enableRaidSquad", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_RAID_BOIDS = BUILDER
+            .comment("Enable bounded raid squad Boids (separation, cohesion, alignment, formation and flank bias).")
+            .define("enableRaidBoids", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_SAFE_MOVEMENT = BUILDER
+            .comment("Enable safe ground movement: returnable paths for ordinary movement, edge-first target entry, and safe prefixes.")
+            .define("enableSafeMovement", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_LAYERED_PATHFINDING = BUILDER
+            .comment("Opt in to the Layered/async ground path backend. Native remains the default and fallback.")
+            .define("enableLayeredPathfinding", false);
+    public static final ModConfigSpec.ConfigValue<String> LAYERED_PATHFINDING_TYPES = BUILDER
+            .comment("Comma-separated entity IDs allowed to use Layered pathfinding, e.g. minecraft:zombie,minecraft:skeleton. Empty allows every profile that opts in.")
+            .define("layeredPathfindingTypes", "");
+    public static final ModConfigSpec.IntValue LAYERED_MAX_VISITED_NODES = BUILDER
+            .comment("Maximum A* nodes visited per Layered request. Exhaustion is reported as NODE_BUDGET_EXHAUSTED, not UNREACHABLE.")
+            .defineInRange("layeredMaxVisitedNodes", 8192, 256, 32768);
+    public static final ModConfigSpec.IntValue LAYERED_WORKER_THREADS = BUILDER
+            .comment("Bounded worker threads for Layered path computation.")
+            .defineInRange("layeredWorkerThreads", 2, 1, 4);
+    public static final ModConfigSpec.IntValue LAYERED_MAX_IN_FLIGHT_PER_LEVEL = BUILDER
+            .comment("Maximum Layered requests in flight per server level.")
+            .defineInRange("layeredMaxInFlightPerLevel", 8, 1, 32);
+    public static final ModConfigSpec.IntValue LAYERED_MAX_DISPATCH_PER_TICK = BUILDER
+            .comment("Maximum Layered requests snapshotted and dispatched per level tick.")
+            .defineInRange("layeredMaxDispatchPerTick", 2, 1, 16);
+    public static final ModConfigSpec.IntValue LAYERED_MAX_COMMIT_PER_TICK = BUILDER
+            .comment("Maximum completed Layered results validated and committed per level tick.")
+            .defineInRange("layeredMaxCommitPerTick", 2, 1, 16);
+    public static final ModConfigSpec.IntValue LAYERED_MAX_SNAPSHOT_SECTIONS = BUILDER
+            .comment("Maximum immutable chunk sections retained by the shared snapshot cache.")
+            .defineInRange("layeredMaxSnapshotSections", 512, 64, 4096);
+    public static final ModConfigSpec.IntValue LAYERED_MAX_SECTIONS_PER_REQUEST = BUILDER
+            .comment("Maximum chunk sections captured for one Layered request; larger requests fall back to Native.")
+            .defineInRange("layeredMaxSectionsPerRequest", 256, 32, 1024);
+    public static final ModConfigSpec.IntValue LAYERED_VERTICAL_RADIUS = BUILDER
+            .comment("Maximum vertical snapshot radius around the start position for Layered requests.")
+            .defineInRange("layeredVerticalRadius", 24, 8, 64);
+    public static final ModConfigSpec.IntValue LAYERED_RESULT_CACHE_SIZE = BUILDER
+            .comment("Maximum completed Layered results retained by the failure/success cache.")
+            .defineInRange("layeredResultCacheSize", 128, 16, 1024);
+    public static final ModConfigSpec.IntValue LAYERED_MAX_COMPUTE_MILLIS = BUILDER
+            .comment("Soft per-request compute deadline in the worker; exceeding it reports NODE_BUDGET_EXHAUSTED.")
+            .defineInRange("layeredMaxComputeMillis", 20, 1, 100);
     public static final ModConfigSpec.IntValue ACTIVATION_RADIUS = BUILDER
             .comment("Activation radius in blocks (degraded detail layer boundary). Release adds a 25% hysteresis margin.")
             .defineInRange("activationRadius", 32, 8, 128);

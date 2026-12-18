@@ -5,6 +5,7 @@ import java.util.List;
 import com.xiaofusu.modmind.MobMindConfig;
 import com.xiaofusu.modmind.ai.MechanicsDriver;
 import com.xiaofusu.modmind.ai.MobProfile;
+import com.xiaofusu.modmind.ai.path.PathBackend;
 import com.xiaofusu.modmind.ai.driver.FloatDriver;
 import com.xiaofusu.modmind.ai.driver.PillagerCombatDriver;
 import com.xiaofusu.modmind.ai.illager.IllagerAccess;
@@ -16,12 +17,12 @@ import net.minecraft.world.entity.monster.illager.Pillager;
 /**
  * Pillager profile: a non-patrolling, targeted pillager holding a usable
  * crossbow fights individually. Raid membership with a live wave leader and a
- * shared target may additionally receive HOLD_RANGE, never FLANK. Patrols and
+ * member with its own target may additionally receive HOLD_RANGE, never
+ * PRESSURE or FLANK. Patrols and
  * raid banner/march/celebration goals are left to vanilla.
  */
 public final class PillagerProfile implements MobProfile {
-    private static final List<RaidRoleKind> RAID_ROLES =
-            List.of(RaidRoleKind.HOLD_RANGE, RaidRoleKind.PRESSURE);
+    private static final List<RaidRoleKind> RAID_ROLES = List.of(RaidRoleKind.HOLD_RANGE);
 
     @Override
     public boolean canActivate(Mob mob) {
@@ -43,6 +44,11 @@ public final class PillagerProfile implements MobProfile {
         }
 
         return !IllagerAccess.hasUsableCrossbow(pillager) || !this.isCombatContext(pillager);
+    }
+
+    @Override
+    public PathBackend preferredPathBackend(Mob mob) {
+        return PathBackend.LAYERED;
     }
 
     @Override

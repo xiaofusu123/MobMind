@@ -143,6 +143,14 @@ public final class ContextService {
     }
 
     /**
+     * Position-only constraint query used by movement prediction (Boids,
+     * safe edge search) before the entity actually moves.
+     */
+    public static boolean withinConstraints(Mob mob, Vec3 position) {
+        return allowsAll(constraintsFor(mob), position);
+    }
+
+    /**
      * Clamp this tick's velocity so travel cannot carry a managed member out
      * of an event's hard boundary. This runs after AI output and before
      * {@code LivingEntity.travel}.

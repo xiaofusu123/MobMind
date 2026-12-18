@@ -33,6 +33,7 @@ import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
@@ -85,6 +86,18 @@ public final class MobMindGameTests {
                 200,
                 1,
                 true);
+        Identifier optimizationEnvironmentId = Identifier.fromNamespaceAndPath(
+                MobMind.MODID,
+                "gametest_optimization");
+        Holder<TestEnvironmentDefinition> optimizationEnvironment = event.registerEnvironment(
+                optimizationEnvironmentId,
+                new TestEnvironmentDefinition.AllOf());
+        TestData<Holder<TestEnvironmentDefinition>> optimizationData = new TestData<>(
+                optimizationEnvironment,
+                Identifier.withDefaultNamespace(CREATE_STRUCTURE),
+                200,
+                1,
+                true);
 
         registerTest(event, data, "context_constraint_math", MobMindGameTests::contextConstraintMath);
         registerTest(event, data, "patrol_provider_epoch", MobMindGameTests::patrolProviderEpoch);
@@ -100,7 +113,7 @@ public final class MobMindGameTests {
         registerTest(event, data, "composite_ravager_ownership", MobMindGameTests::compositeRavagerOwnership);
         registerTest(event, data, "composite_camel_caravan", MobMindGameTests::compositeCamelCaravan);
         registerTest(event, data, "composite_nautilus_target", MobMindGameTests::compositeNautilusTarget);
-        MobMindAcceptanceGameTests.register(event, data);
+        MobMindAcceptanceGameTests.register(event, data, optimizationData);
     }
 
     private static void registerTest(
@@ -110,7 +123,24 @@ public final class MobMindGameTests {
             Consumer<GameTestHelper> action) {
         Identifier testId = Identifier.fromNamespaceAndPath(MobMind.MODID, name);
         Identifier functionId = Identifier.fromNamespaceAndPath(MobMind.MODID, "direct_" + name);
-        event.registerTest(testId, new DirectGameTest(functionId, data, action));
+        Consumer<GameTestHelper> wrapped = helper -> {
+            forceTestChunks(helper);
+            action.accept(helper);
+        };
+        event.registerTest(testId, new DirectGameTest(functionId, data, wrapped));
+    }
+
+    /** Keep the test structure area entity-ticking without depending on other tests' players. */
+    static void forceTestChunks(GameTestHelper helper) {
+        BlockPos origin = helper.absolutePos(BlockPos.ZERO);
+        ServerLevel level = helper.getLevel();
+        int chunkX = origin.getX() >> 4;
+        int chunkZ = origin.getZ() >> 4;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                level.setChunkForced(chunkX + dx, chunkZ + dz, true);
+            }
+        }
     }
 
     private static void contextConstraintMath(GameTestHelper helper) {
