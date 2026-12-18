@@ -12,6 +12,7 @@ import com.xiaofusu.modmind.MobMindConfig;
 
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -311,6 +312,29 @@ public final class CompositeControl {
         }
 
         updateMovementOwnership(active, false);
+    }
+
+    /**
+     * Vanilla {@code Ravager.updateControlFlags} keeps a raider-ridden
+     * ravager's goals enabled, but its own RandomStrollGoal and
+     * PathfindToRaidGoal still refuse to start when
+     * {@code hasControllingPassenger()} is true. While this composite owns
+     * movement the mount is the movement owner, so those goal checks must see
+     * no controlling passenger. Riding, dismounting and control flags are not
+     * changed by this query.
+     */
+    public static boolean hidesControllingPassengerForMount(Mob mount) {
+        if (!(mount instanceof Ravager)) {
+            return false;
+        }
+
+        ActiveComposite active = ACTIVE.get(mount);
+        if (active == null || active.kind != Kind.RAVAGER_RIDER) {
+            return false;
+        }
+
+        Mob controller = controllingRider(mount);
+        return controller != null && controller.getType().is(EntityTypeTags.RAIDERS);
     }
 
     private static void activate(LevelState state, Mob mount, Kind kind) {

@@ -72,6 +72,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.animal.nautilus.ZombieNautilus;
@@ -82,6 +83,7 @@ import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Ghast;
 import net.minecraft.world.entity.monster.Guardian;
 import net.minecraft.world.entity.monster.Phantom;
+import net.minecraft.world.entity.monster.Ravager;
 import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.monster.breeze.Breeze;
 import net.minecraft.world.entity.monster.creaking.Creaking;
@@ -99,6 +101,7 @@ import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.entity.monster.zombie.Drowned;
 import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.entity.projectile.hurtingprojectile.SmallFireball;
@@ -148,6 +151,7 @@ public final class MobMindAcceptanceGameTests {
     private static final int OVERLAY_Y = 200;
     private static final int BLAZE_Y = 216;
     private static final int GHAST_Y = 226;
+    private static final int RAVAGER_MOVE_Y = 232;
     private static final int BOIDS_Y = 240;
     private static final int WITCH_Y = 280;
     private static final int RAID_Y = 320;
@@ -188,6 +192,8 @@ public final class MobMindAcceptanceGameTests {
                 MobMindAcceptanceGameTests::endermanMeleeAndTargetState);
         registerTest(event, data, "blaze_attack_pattern", MobMindAcceptanceGameTests::blazeAttackPattern);
         registerTest(event, data, "ghast_flight_driver", MobMindAcceptanceGameTests::ghastFlightDriver);
+        registerTest(event, data, "composite_ravager_rider_moves",
+                MobMindAcceptanceGameTests::compositeRavagerRiderMoves);
     }
 
     private static void registerTest(
@@ -1950,6 +1956,79 @@ public final class MobMindAcceptanceGameTests {
                 ghast.getMoveControl().hasWanted(),
                 "A target beyond 64 blocks must request flight");
         helper.succeed();
+    }
+
+    private static void compositeRavagerRiderMoves(GameTestHelper helper) {
+        int baseY = RAVAGER_MOVE_Y;
+        fillFloor(helper, baseY, -12, 20, -6, 10);
+        Ravager ravager = helper.spawn(EntityType.RAVAGER, at(baseY, 0.5D, 1.0D, 0.5D), EntitySpawnReason.EVENT);
+        Pillager rider = helper.spawn(EntityType.PILLAGER, at(baseY, 0.5D, 1.0D, 0.5D), EntitySpawnReason.EVENT);
+        rider.startRiding(ravager, true, true);
+        double[] wanderStart = new double[2];
+        double[] targetStart = new double[2];
+        Villager[] villagerRef = new Villager[1];
+
+        helper.startSequence()
+                .thenIdle(4)
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            CompositeControl.absorbsMovement(rider),
+                            "The ravager rider must be absorbed while the mount owns movement");
+                    helper.assertFalse(
+                            ravager.hasControllingPassenger(),
+                            "The active ravager mount must expose no controlling passenger to its own movement goals");
+                    RandomStrollGoal stroll = null;
+                    for (var wrapped : ravager.goalSelector.getAvailableGoals()) {
+                        if (wrapped.getGoal() instanceof RandomStrollGoal goal) {
+                            stroll = goal;
+                            break;
+                        }
+                    }
+                    helper.assertTrue(stroll != null, "The ravager must retain its vanilla random stroll goal");
+                    stroll.trigger();
+                    wanderStart[0] = ravager.getX();
+                    wanderStart[1] = ravager.getZ();
+                })
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    double moved = Math.sqrt(ravager.distanceToSqr(
+                            wanderStart[0],
+                            ravager.getY(),
+                            wanderStart[1]));
+                    helper.assertTrue(
+                            moved > 0.2D,
+                            "The ravager mount must wander when it has no target, moved " + moved);
+                    helper.assertTrue(rider.getVehicle() == ravager, "The rider must remain mounted");
+                    Villager villager = helper.spawn(
+                            EntityType.VILLAGER,
+                            at(baseY, 19.5D, 1.0D, 9.5D),
+                            EntitySpawnReason.STRUCTURE);
+                    villager.setNoAi(true);
+                    villager.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200.0D);
+                    villager.setHealth(200.0F);
+                    villagerRef[0] = villager;
+                    targetStart[0] = ravager.getX();
+                    targetStart[1] = ravager.getZ();
+                })
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            ravager.getTarget() == villagerRef[0],
+                            "The ravager must select the nearby villager target");
+                    double moved = Math.sqrt(ravager.distanceToSqr(
+                            targetStart[0],
+                            ravager.getY(),
+                            targetStart[1]));
+                    helper.assertTrue(
+                            moved > 0.5D,
+                            "The ravager mount must move toward its target, moved " + moved
+                                    + ", mountTarget=" + ravager.getTarget()
+                                    + ", riderTarget=" + rider.getTarget()
+                                    + ", start=" + targetStart[0] + "," + targetStart[1]
+                                    + ", end=" + ravager.getX() + "," + ravager.getZ());
+                    helper.assertTrue(rider.getVehicle() == ravager, "The rider must remain mounted");
+                })
+                .thenSucceed();
     }
 
     private static void applyTrialMembers(

@@ -102,6 +102,7 @@
 
 - `Raid.spawnGroup`：波次 `i = groupsSpawned + 1`，每生成一只 `RAVAGER`：`i == getNumGroups(Difficulty.NORMAL)`（5）时每只配 `Pillager`；`i >= getNumGroups(Difficulty.HARD)`（7）时该波第一只配 `Evoker`（`k == 0`）、其余配 `Vindicator`；骑手与原版 `joinRaid` 一同加入，`snapTo(pos)` 后 `startRiding(ravager, false, false)`。
 - `Ravager.updateControlFlags` 的 `RAIDERS` 例外保证骑乘时劫掠兽自己的 Goal 仍运行；但骑手自己的 Goal 也通过共享导航驱动/停止劫掠兽（`Mob.getNavigation()` 委托），因此掠夺者装填弩、唤魔者施法、卫道士近战移动会停下或拖慢劫掠兽冲锋（MC-159073）。
+- 原版 `RandomStrollGoal`、`PathfindToRaidGoal` 与 `StrollThroughVillageGoal` 另有 `hasControllingPassenger()` 检查，即使 Flag 已启用也会在有骑手时拒绝启动；坐骑拥有移动权时组合层必须让这些检查对活跃的劫掠兽骑手组合放行，否则创造模式等无战斗目标场景会原地不动。该放行不改变真实控制乘客、上车/下车或 Flag 规则。
 - `Raid.getLeader(wave)`、波次、队长与旗帜关系不变；劫掠兽与骑手各自保留目标选择。
 
 #### 2.3.8 猪灵骑疣猪兽（`piglin` + `hoglin`）

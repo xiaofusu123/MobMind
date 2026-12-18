@@ -7,6 +7,7 @@
     "BrainCompositeMixin",
     "CamelCompositeMixin",
     "ChargeAttackCompositeMixin",
+    "EntityCompositeMixin",
     "LeapAtTargetGoalCompositeMixin",
     "MobServerAiStepMixin",
     "MobCompositeControlMixin",

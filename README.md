@@ -34,7 +34,7 @@ MobMind 是面向 **Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21** 的怪物 
 .\gradlew runGameTestServer --offline -I build/local-repo.init.gradle
 ```
 
-当前 `MobMindGameTests` 与 `MobMindAcceptanceGameTests` 共注册 41 个 GameTest 用例（另有原版默认用例，`runGameTestServer` 报告 42 个全部通过），覆盖事件上下文、通用接管基座、逐档案攻击/法术/走位驱动、PathService 退避、原生 Brain 只读与叠加门控、组合怪物和 Provider 清理。
+当前 `MobMindGameTests` 与 `MobMindAcceptanceGameTests` 共注册 42 个 GameTest 用例（另有原版默认用例，`runGameTestServer` 报告 43 个全部通过），覆盖事件上下文、通用接管基座、逐档案攻击/法术/走位驱动、PathService 退避、原生 Brain 只读与叠加门控、组合怪物（含劫掠兽骑手有/无目标移动）和 Provider 清理。
 
 ## 服务端配置
 

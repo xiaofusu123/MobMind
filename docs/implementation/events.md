@@ -5,7 +5,7 @@
 | 范围 | 袭击、巡逻、试炼刷怪笼与不祥试炼的只读上下文；僵尸攻城与僵尸增援的既有边界 |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
 | 设计依据 | [怪物 AI 架构](../architecture/mob-ai.md)、[袭击](../plans/events/raid.md)、[巡逻](../plans/events/patrol.md)、[试炼刷怪笼](../plans/events/trial-spawner.md)、[僵尸攻城](../plans/events/zombie-siege.md)、[僵尸增援](../plans/events/zombie-reinforcements.md) |
-| 状态 | 已编译、构建；开发专用服务器启动冒烟通过（`Done (4.071s)`）；GameTest 共注册 41 个 MobMind 用例（另有原版默认用例，共 42 个全部通过）；新增覆盖巡逻/袭击优先级、Provider 实体离开/方块移除清理与原生 Brain 只读断言；游戏内逐事件对照待补 |
+| 状态 | 已编译、构建；开发专用服务器启动冒烟通过（`Done (4.071s)`）；GameTest 共注册 42 个 MobMind 用例（另有原版默认用例，共 43 个全部通过）；新增覆盖巡逻/袭击优先级、Provider 实体离开/方块移除清理与原生 Brain 只读断言；游戏内逐事件对照待补 |
 
 ## 1. 代码边界
 
@@ -116,7 +116,7 @@
 - `.\gradlew compileJava --offline -I build/local-repo.init.gradle`：通过。
 - `.\gradlew build --offline -I build/local-repo.init.gradle`：通过，产物 `build/libs/mobmind-1.0.0.jar`。
 - 开发专用服务器启动：最终冒烟 `Done (4.071s)`；日志确认 `mobmind.mixins.json (11)`、`BlockEntityTrialSpawnerMixin` 与 `MobServerAiStepMixin` 的守卫注入被应用，无 Mixin/AT/Provider/MobMind 异常。
-- `runGameTestServer`：41 个 MobMind 用例（另有原版默认用例，共 42 个）通过，覆盖约束数学、巡逻/袭击 Provider epoch 与队长、试炼成员/47 格失效/多刷怪笼归属不明/移除、epoch 递增、Breeze 试炼上下文、原生叠加门控、试炼成员 Brain 激活、Enderman 不支持回退、硬约束速度/位置守卫，以及鸡骑士/蜘蛛骑士/劫掠兽骑手/骆驼商队/僵尸鹦鹉螺五种组合；验收批次新增巡逻/袭击上下文优先级、实体离开清理、刷怪笼方块移除清理与只读原生适配器断言。
+- `runGameTestServer`：42 个 MobMind 用例（另有原版默认用例，共 43 个）通过，覆盖约束数学、巡逻/袭击 Provider epoch 与队长、试炼成员/47 格失效/多刷怪笼归属不明/移除、epoch 递增、Breeze 试炼上下文、原生叠加门控、试炼成员 Brain 激活、Enderman 不支持回退、硬约束速度/位置守卫，以及鸡骑士/蜘蛛骑士/劫掠兽骑手/骆驼商队/僵尸鹦鹉螺五种组合；验收批次新增巡逻/袭击上下文优先级、实体离开清理、刷怪笼方块移除清理、只读原生适配器断言与劫掠兽骑手有/无目标移动。
 
 尚未完成：
 
