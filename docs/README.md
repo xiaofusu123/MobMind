@@ -12,14 +12,16 @@
 ## 阅读顺序
 
 1. [怪物 AI 架构](architecture/mob-ai.md)：系统怎么搭、边界在哪、什么必须保留。
-2. [专项方案索引](plans/README.md)：按维度、组合与事件分类的目录、共同约束、首领关系与目标传播清单。
-3. [敌对生物覆盖矩阵](plans/coverage.md)：全部敌对类的覆盖范围与结论。
-4. 按维度、组合或事件进入对应文件夹阅读专项文档。
+2. [优化方向与调整方案](architecture/optimization-directions.md)：参数调优、性能、AI 行为与文档验收四个方向，以及阶段门槛（只定义方向，不改源码）。
+3. [专项方案索引](plans/README.md)：按维度、组合与事件分类的目录、共同约束、首领关系与目标传播清单。
+4. [敌对生物覆盖矩阵](plans/coverage.md)：全部敌对类的覆盖范围与结论。
+5. 按维度、组合或事件进入对应文件夹阅读专项文档。
 
 ## 文档结构
 
 | 位置 | 内容 |
 | --- | --- |
+| [architecture/optimization-directions.md](architecture/optimization-directions.md) | 优化方向稿：参数调优、性能成本与预算、Retreat/Layered/TeamBlackboard/角色细化、文档与验收阶段；不实施源码修改 |
 | [implementation/end-and-nether.md](implementation/end-and-nether.md) | 末地与下界首轮实现：代码边界、源码审计、驱动、访问器与验证状态 |
 | [implementation/overworld-zombie-skeleton.md](implementation/overworld-zombie-skeleton.md) | 主世界僵尸与骷髅实现：档案、驱动、激活/释放、访问器、验证与未启用项 |
 | [implementation/overworld-illagers.md](implementation/overworld-illagers.md) | 主世界刌民实现：六类档案与驱动、袭击角色组、幻术师枚举扩展、访问器/Mixin、验证与边界 |
@@ -39,6 +41,7 @@
 | 文档 | 负责内容 | 不负责内容 |
 | --- | --- | --- |
 | [architecture/mob-ai.md](architecture/mob-ai.md) | 原版基线、源码约束、总体架构、控制层、寻路服务、协同框架、扩展点、性能与验收框架 | 某个怪物或事件的战术细节、参数和专项测试 |
+| [architecture/optimization-directions.md](architecture/optimization-directions.md) | 参数调优、性能、AI 行为与文档验收四个优化方向、参数基线、阶段门槛与回退要求 | 具体实施代码、逐档案战术参数与实现记录 |
 | [plans/README.md](plans/README.md) | 专项文档索引（按维度/Boss/组合/事件）、共同约束、首领关系与目标传播清单、共享参数 | 架构原理 |
 | `plans/` 下的种族/Boss/事件文档 | 该对象的优化结论、原版机制与约束、优化内容或保持原版理由、保留项与禁止项、机制驱动、参数和验收 | 核心架构改动 |
 

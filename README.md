@@ -24,7 +24,7 @@ MobMind 是面向 **Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21** 的怪物 
 - 事件上下文：`ContextService` 统一注册 `RaidContextProvider`、`PatrolContextProvider`、`TrialSpawnerContextProvider`，只读原版袭击/巡逻/试炼刷怪笼状态并提供 epoch 与硬约束；巡逻上下文不授权角色、袭击优先；试炼硬约束在 AI 输出后、travel 前钳制速度并在 step 末尾校正位置，`PathService` 与同笼 Boids 也读取约束；无法由移动守卫保证的档案（末影人传送）仍释放回原版，多刷怪笼归属不明时不接管。
 - 潜影贝、末影螨：按方案保持原版，不注册 GoalSelector 档案。
 
-源码审计、接入边界与未完成验收见[末地与下界实现记录](docs/implementation/end-and-nether.md)、[主世界僵尸与骷髅实现记录](docs/implementation/overworld-zombie-skeleton.md)、[主世界刌民实现记录](docs/implementation/overworld-illagers.md)、[主世界剩余种族实现记录](docs/implementation/overworld-remaining.md)、[组合怪物实现记录](docs/implementation/composite-mobs.md)和[事件实现记录](docs/implementation/events.md)。
+源码审计、接入边界与未完成验收见[末地与下界实现记录](docs/implementation/end-and-nether.md)、[主世界僵尸与骷髅实现记录](docs/implementation/overworld-zombie-skeleton.md)、[主世界刌民实现记录](docs/implementation/overworld-illagers.md)、[主世界剩余种族实现记录](docs/implementation/overworld-remaining.md)、[组合怪物实现记录](docs/implementation/composite-mobs.md)和[事件实现记录](docs/implementation/events.md)。后续优化方向、参数建议、性能门槛与阶段计划见[优化方向与调整方案](docs/architecture/optimization-directions.md)（只定义方向，当前阶段不修改源码）。
 
 ## 构建
 
