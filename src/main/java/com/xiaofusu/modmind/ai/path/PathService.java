@@ -20,7 +20,8 @@ import org.jspecify.annotations.Nullable;
  * it never moves the entity. Path following stays in vanilla PathNavigation.
  *
  * <p>The current vanilla backend cannot distinguish an exhausted search from
- * an unreachable destination, so a null path is reported as UNREACHABLE.
+ * an unreachable destination, so a null path or a partial path that does not
+ * reach the target ({@link Path#canReach()} false) is reported as UNREACHABLE.
  * NODE_BUDGET_EXHAUSTED remains part of the status contract for a future
  * layered backend. A per-agent request interval and exponential failure
  * backoff (20, 40, 80, 160, 320, 600 ticks) are applied here. A target
@@ -87,7 +88,7 @@ public final class PathService {
         }
 
         Path path = mob.getNavigation().createPath(x, y, z, tolerance);
-        if (path == null) {
+        if (path == null || !path.canReach()) {
             state.failureCount++;
             state.nextAllowedGameTime = now + backoffTicks(state.failureCount);
             return new Result(Status.UNREACHABLE, null);

@@ -100,6 +100,7 @@ public final class MobMindGameTests {
         registerTest(event, data, "composite_ravager_ownership", MobMindGameTests::compositeRavagerOwnership);
         registerTest(event, data, "composite_camel_caravan", MobMindGameTests::compositeCamelCaravan);
         registerTest(event, data, "composite_nautilus_target", MobMindGameTests::compositeNautilusTarget);
+        MobMindAcceptanceGameTests.register(event, data);
     }
 
     private static void registerTest(

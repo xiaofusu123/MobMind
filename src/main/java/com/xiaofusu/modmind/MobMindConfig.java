@@ -5,8 +5,9 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 /**
  * Server-side tuning for the MobMind AI integration layer.
  *
- * <p>Defaults are deliberately conservative. The native-Brain movement overlay is
- * opt-in until its per-profile vanilla comparison has been completed.</p>
+ * <p>Defaults ship with the documented profiles enabled and bounded radii/caps.
+ * The native-Brain movement overlay is enabled by default; each profile still
+ * applies its own activity, ride, item and event gates.</p>
  */
 public final class MobMindConfig {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();

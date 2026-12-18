@@ -12,7 +12,7 @@ MobMind 是面向 **Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21** 的怪物 
 - 恶魂：飞行走位与 `GhastLookDriver`，保留 `GhastShootFireballGoal`、64 格/视线门槛、火球反射与爆炸参数。
 - 猪灵、猪灵蛮兵、疣猪兽、僵尸疣猪兽：独立 `NativeBrainAdapter` 只读上下文；有界移动叠加默认开启，可通过 `enableNativeMovementOverlay` 关闭，并受各自 Activity、骑乘、使用物品、繁殖与规避门控。
 - 僵尸类（`zombie`、`husk`、`drowned`、`zombie_villager`、`zombified_piglin`）：`ZombieProfile`；近战、长矛、溺尸三叉戟与白天去水的原版等价驱动；成人僵尸/尸壳/僵尸村民在完整细节层启用 Boids 与既有僵尸首领随行；保留警报、破门、增援、首领属性、转换、愤怒与溺尸水陆导航。
-- 骷髅类（`skeleton`、`stray`、`bogged`、`parched`、`wither_skeleton`）：`SkeletonProfile`；持弓等价驱动（攻击间隔从实体读取）、避狼优先级、凋灵骷髅近战；遮挡超过 20 tick 时经 Native `PathService` 验证的有界视线站位；保留日照限制、箭矢效果、粉雪转换与武器切换释放。
+- 骷髅类（`skeleton`、`stray`、`bogged`、`parched`、`wither_skeleton`）：`SkeletonProfile`；持弓等价驱动（攻击间隔从实体读取）、避狼优先级、凋灵骷髅近战；遮挡超过 20 tick 时经 Native `PathService` 验证的有界视线站位；`PathService` 将空路径与原版返回但未到达目标的不可达部分路径（`canReach() == false`）都按 `UNREACHABLE` 进入退避；保留日照限制、箭矢效果、粉雪转换与武器切换释放。
 - 刌民：掠夺者弩攻击、卫道士近战/Johnny 与巡逻排除（袭击木门/铜门上下文释放回原版，保留原版开门/破门竞争）、唤魔者/幻术师法术姿态与施法锁定、幻术师弓、劫掠兽重近战、女巫治疗筛选/确定性自饮/投掷；六类均保留浮水、避 Creaking（唤魔者另避玩家）、目标选择与受击警报。
 - 蜘蛛/洞穴蜘蛛：`SpiderProfile`；仅在亮度 `< 0.5` 时接管，保留 `WallClimberNavigation` 爬墙、`LeapAtTargetGoal(0.4)` 等价扑击、避 Armadillo、近战与洞穴蜘蛛毒。
 - 守卫者/远古守卫者：`GuardianProfile`；仅在有目标且在水中的守卫者上接管，`GuardianBeamDriver` 等价复现 `GuardianAttackGoal` 的 -10 预热、事件 21、80/60 tick Beam、伤害与停止清理；远古保留 home 16 格限制。
@@ -31,7 +31,10 @@ MobMind 是面向 **Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21** 的怪物 
 ```powershell
 .\gradlew compileJava
 .\gradlew build
+.\gradlew runGameTestServer --offline -I build/local-repo.init.gradle
 ```
+
+当前 `MobMindGameTests` 与 `MobMindAcceptanceGameTests` 共注册 41 个 GameTest 用例（另有原版默认用例，`runGameTestServer` 报告 42 个全部通过），覆盖事件上下文、通用接管基座、逐档案攻击/法术/走位驱动、PathService 退避、原生 Brain 只读与叠加门控、组合怪物和 Provider 清理。
 
 ## 服务端配置
 

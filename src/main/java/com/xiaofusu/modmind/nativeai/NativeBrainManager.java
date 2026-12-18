@@ -26,7 +26,8 @@ import net.minecraft.world.phys.Vec3;
  * Independent native-Brain adapter route. It never installs a Goal host,
  * never disables Goal Flags, and never replaces Brain Activity/Behavior/
  * Memory/Sensor. Read-only context is always available; the bounded separation
- * overlay is opt-in and is applied by the narrow Mob.serverAiStep mixin.
+ * overlay is enabled by default (config-gated) and is applied by the narrow
+ * Mob.serverAiStep mixin after the profile gates pass.
  */
 public final class NativeBrainManager {
     private static final double OVERLAY_NEIGHBOR_RADIUS = 3.0D;

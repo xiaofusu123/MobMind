@@ -5,7 +5,7 @@
 | 范围 | 袭击、巡逻、试炼刷怪笼与不祥试炼的只读上下文；僵尸攻城与僵尸增援的既有边界 |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
 | 设计依据 | [怪物 AI 架构](../architecture/mob-ai.md)、[袭击](../plans/events/raid.md)、[巡逻](../plans/events/patrol.md)、[试炼刷怪笼](../plans/events/trial-spawner.md)、[僵尸攻城](../plans/events/zombie-siege.md)、[僵尸增援](../plans/events/zombie-reinforcements.md) |
-| 状态 | 已编译、构建；开发专用服务器启动冒烟通过（`Done (4.071s)`）；GameTest 基座与 14 个测试通过；游戏内逐事件对照待补 |
+| 状态 | 已编译、构建；开发专用服务器启动冒烟通过（`Done (4.071s)`）；GameTest 共注册 41 个 MobMind 用例（另有原版默认用例，共 42 个全部通过）；新增覆盖巡逻/袭击优先级、Provider 实体离开/方块移除清理与原生 Brain 只读断言；游戏内逐事件对照待补 |
 
 ## 1. 代码边界
 
@@ -21,7 +21,7 @@
 | `ai/MobProfile`、`ai/ActivationEngine` | 默认声明支持硬约束；末影人因传送未被守卫覆盖而显式返回 false；归属不明时拒绝 Brain 激活 |
 | `mixin/MobServerAiStepMixin` | `serverAiStep` 末尾在叠加后钳制速度，`aiStep` 末尾校正最终位置；仅对 MobMind 管理的约束对象执行 |
 | `ai/driver/BoidsOverlay` | 同笼成员优先作为 Boids 邻居来源，仍受原档案/配置门控 |
-| `ai/path/PathService` | Native 路径请求会拒绝包含约束外节点的路径 |
+| `ai/path/PathService` | Native 路径请求会拒绝不可达部分路径（`canReach()==false`）与包含约束外节点的路径 |
 | `ai/illager/IllagerAccess` | 袭击和巡逻的既有档案前置统一改用只读 Provider |
 | `nativeai/NativeBrainContext`、`BreezeNativeProfile`、`NativeBrainManager` | 旋风人只读试炼成员上下文；叠加仅在唯一成员与 45 格约束下允许，并在叠加输出前再次校验 |
 | `mixin/BlockEntityTrialSpawnerMixin` | 在 `BlockEntity.setLevel`/`setRemoved` 登记/注销 `TrialSpawnerBlockEntity`；其他方块实体立即返回 |
@@ -116,11 +116,11 @@
 - `.\gradlew compileJava --offline -I build/local-repo.init.gradle`：通过。
 - `.\gradlew build --offline -I build/local-repo.init.gradle`：通过，产物 `build/libs/mobmind-1.0.0.jar`。
 - 开发专用服务器启动：最终冒烟 `Done (4.071s)`；日志确认 `mobmind.mixins.json (11)`、`BlockEntityTrialSpawnerMixin` 与 `MobServerAiStepMixin` 的守卫注入被应用，无 Mixin/AT/Provider/MobMind 异常。
-- `runGameTestServer`：14 个测试通过，覆盖约束数学、巡逻/袭击 Provider epoch 与队长、试炼成员/47 格失效/多刷怪笼归属不明/移除、epoch 递增、Breeze 试炼上下文、原生叠加门控、试炼成员 Brain 激活、Enderman 不支持回退、硬约束速度/位置守卫，以及鸡骑士/蜘蛛骑士/劫掠兽骑手/骆驼商队/僵尸鹦鹉螺五种组合。
+- `runGameTestServer`：41 个 MobMind 用例（另有原版默认用例，共 42 个）通过，覆盖约束数学、巡逻/袭击 Provider epoch 与队长、试炼成员/47 格失效/多刷怪笼归属不明/移除、epoch 递增、Breeze 试炼上下文、原生叠加门控、试炼成员 Brain 激活、Enderman 不支持回退、硬约束速度/位置守卫，以及鸡骑士/蜘蛛骑士/劫掠兽骑手/骆驼商队/僵尸鹦鹉螺五种组合；验收批次新增巡逻/袭击上下文优先级、实体离开清理、刷怪笼方块移除清理与只读原生适配器断言。
 
 尚未完成：
 
-- 不祥转换的完整状态机、真实刷怪笼生成/冷却/奖励流程仍需游戏内或更完整 GameTest 验证；当前只验证了 `pack()` 数据、成员、epoch、45 格、47 格即时失效、多刷怪笼归属不明与移除。
-- 没有游戏内试炼刷怪笼/旋风人叠加对照，也没有袭击/巡逻 Provider 在各波次、队长继承、袭击结束和区块卸载下的逐场景人工测试。
-- 没有只读断言、无目标写入断言、性能基准与逐 Provider 的内存/引用释放测试。
+- 不祥转换的完整状态机、真实刷怪笼生成/冷却/奖励流程仍需游戏内或更完整 GameTest 验证；当前验证了 `pack()` 数据、成员、epoch、45 格、47 格即时失效、多刷怪笼归属不明、方块移除清理及 Provider 实体离开清理。
+- 没有游戏内试炼刷怪笼/旋风人叠加对照，也没有袭击/巡逻 Provider 在各波次、队长继承、袭击结束、关卡卸载和区块卸载下的逐场景人工测试。
+- 已补原生 Brain 只读断言（上下文捕获前后相等、无 GoalSelector 接管、监守者/嘎枝拒绝叠加）；尚无性能基准与逐 Provider 的内存/引用释放压测。
 - 旋风人叠加现已默认开启；仍需完成风弹、长跳、滑行、姿态/音效与试炼成员计数的游戏内原版对照，以确认默认行为手感。

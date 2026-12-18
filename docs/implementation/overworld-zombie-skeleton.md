@@ -5,7 +5,7 @@
 | 范围 | 僵尸类（`zombie`、`husk`、`drowned`、`zombie_villager`、`zombified_piglin`）与骷髅类（`skeleton`、`stray`、`bogged`、`parched`、`wither_skeleton`） |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
 | 设计依据 | [怪物 AI 架构](../architecture/mob-ai.md)、[僵尸方案](../plans/overworld/zombie.md)、[骷髅方案](../plans/overworld/skeleton.md) |
-| 状态 | 已编译、构建；开发专用服务器加载验证通过；GameTest 基座与事件/试炼/组合用例已通过，逐场景人工对照待补 |
+| 状态 | 已编译、构建；开发专用服务器加载验证通过；GameTest 已覆盖通用接管基座、PathService 不可达/部分路径与退避、僵尸近战冷却/长矛切换、骷髅弓周期、溺尸三叉戟周期及 Boids/首领随行；逐场景人工对照待补 |
 | 前置批 | 细节层、MoveControl 包装/移动叠加、僵尸首领随行、PathService（Native）与视线站位已在本次一并补齐 |
 
 ## 1. 代码边界
@@ -88,7 +88,7 @@
 
 ### 4.4 视线站位、保留项与边界
 
-- **PathService（Native）**：`requestNative` 只调用原版 `PathNavigation.createPath` 并返回 `SUCCESS`/`UNREACHABLE` 等状态，不移动实体；10 tick 请求间隔，失败退避 20→40→80→160→320→600 tick；目标 UUID 变化重置退避。原版后端无法区分搜索预算耗尽，因此空路径记为 `UNREACHABLE`，`NODE_BUDGET_EXHAUSTED` 保留为后续 Layered 后端的契约状态。不使用 worker/异步快照，路径跟随仍由 `PathNavigation` 完成。
+- **PathService（Native）**：`requestNative` 只调用原版 `PathNavigation.createPath` 并返回 `SUCCESS`/`UNREACHABLE` 等状态，不移动实体；10 tick 请求间隔，失败退避 20→40→80→160→320→600 tick；目标 UUID 变化重置退避。原版 `PathFinder` 在未到达目标时仍可能返回只走到最近可达节点的部分路径（`canReach() == false`）；因此空路径和不可达部分路径都记为 `UNREACHABLE` 并进入同一退避，不把部分路径当作 `SUCCESS` 安装。原版后端无法区分搜索预算耗尽，`NODE_BUDGET_EXHAUSTED` 保留为后续 Layered 后端的契约状态。不使用 worker/异步快照，路径跟随仍由 `PathNavigation` 完成。
 - **SightStance**：`seeTime` 达到 -20（连续遮挡 20 tick）且 PathService 允许请求时，用 `LandRandomPos.getPos(mob, 8, 4, predicate)` 选一个可站立的候选点，predicate 用方块视线裁剪检查目标眼睛可见性并优先离当前更近的位置；随后只向 PathService 请求这一个候选点。成功后经 `PathNavigation` 移动到该点；恢复视线、到达、目标变化/消失、路径失败或 Brain 释放时立即结束；到达后仍无视线、没有候选或路径失败都会进入 PathService 退避，不在没有新信息时重复请求；候选不采用 `getPosAway`，不会形成连续无界后撤。
 - `RestrictSunGoal` 无 Flag，Brain 接管期间继续设置 `GroundPathNavigation.setAvoidSun(true/false)`；当前寻路为 Native 后端，天然继承 `avoidSun`，不需要自定义 A* 的开关支持。
 - `FleeSunGoal`（MOVE）仅在无目标时运行；Brain 只在有目标时激活，无目标释放后由原版处理。
@@ -114,7 +114,8 @@
 
 尚未完成：
 
-- GameTest 基座已建立，事件/试炼/原生叠加/组合用例已通过；尚需补完整射击周期、攻击接管冷却、长矛后撤、三叉戟 40 tick、避狼抢占、破门 240 tick、增援与首领属性、溺尸水陆导航、僵尸村民治愈转换、Boids 安全门控、首领加入/退出滞回、视线站位结束条件与失败退避。
+- 自动化已覆盖：`MobMindGameTests` 的事件/试炼/原生叠加/组合用例；`MobMindAcceptanceGameTests` 的完整/降级切换、Flag 守护、目标快照、创造目标清理、MoveControl 安装/恢复与自定义子类跳过、叠加安全门控、Boids 邻域/邻居上限与首领 16/24 格滞回、PathService 10 tick 间隔与 20→40 tick 退避/不可达部分路径、僵尸 20 tick 近战冷却、长矛与近战武器切换、骷髅 40/20 与 Bogged 70/50（按难度从实体读取）加 20 tick 拉弓周期、溺尸 40 tick 三叉戟投掷、女巫治疗筛选静态谓词。
+- 仍需人工或更完整对照：长矛后撤路径、避狼抢占、破门 240 tick、增援与首领属性、溺尸水陆导航、僵尸村民治愈转换、视线站位结束条件与逐变种对照。
 - 逐场景人工游戏内对照。
 - 自定义 Layered/异步寻路后端（当前使用 Native，符合方案允许的默认后端）。
 
