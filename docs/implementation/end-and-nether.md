@@ -5,7 +5,7 @@
 | 范围 | 末地、下界专项中的单生物 AI 与原生 Brain 适配首轮 |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
 | 设计依据 | [怪物 AI 架构](../architecture/mob-ai.md)、[末影人](../plans/end/enderman.md)、[烈焰人](../plans/nether/blaze.md)、[恶魂](../plans/nether/ghast.md)、[猪灵](../plans/nether/piglin.md)、[疣猪兽](../plans/nether/hoglin.md) |
-| 状态 | 已编译通过并由用户进行首轮游戏内测试；完整行为对照与 GameTest 待补 |
+| 状态 | 已编译通过并由用户进行首轮游戏内测试；GameTest 基座与事件/约束用例已通过，完整行为对照与性能测试待补 |
 
 ## 1. 代码边界
 
@@ -73,7 +73,7 @@
 - 读上下文：猪灵侧包含 `ADMIRING_ITEM`、`ADMIRING_DISABLED`、`HUNTED_RECENTLY`、`RIDE_TARGET`、`ANGRY_AT`、`UNIVERSAL_ANGER`、`AVOID_TARGET`、`HURT_BY`、可猎杀疣猪兽等；疣猪兽侧包含 `BREED_TARGET`、`PACIFIED`、`NEAREST_REPELLENT`、`AVOID_TARGET`、`NEAREST_VISIBLE_ADULT_PIGLIN`、`ATTACK_TARGET`、`HURT_BY`。
 - 有界叠加位于 `Mob.serverAiStep` 尾部：读取最多配置数量的同类近邻，沿水平方向做受限分离；限制速度上限，检查碰撞、液体、火焰与下方支撑，超限或门控失败时不改速度。
 - 门控：猪灵在幼年、骑乘/载客、拴绳、僵尸化、使用物品、`ADMIRE_ITEM`/`CELEBRATE`/`AVOID`/`RIDE` 时禁用；疣猪兽在幼年、繁殖、僵尸化、拴绳、骑乘/载客、`AVOID` 时禁用；僵尸疣猪兽按相同个体门槛处理。
-- 默认关闭叠加（`enableNativeMovementOverlay=false`），只保留只读上下文，等待逐档案原版对照。
+- 默认开启有界叠加（`enableNativeMovementOverlay=true`），可用配置关闭；自动门控与事件硬约束测试已覆盖，逐档案游戏内对照仍需补充。
 
 ## 5. 访问器与窄 hook 登记
 
@@ -100,15 +100,15 @@
 尚未完成：
 
 - 完整玩家场景对照尚未形成：目前只记录了恶魂垂直索敌反馈；末影人/烈焰人/恶魂的实际激活、释放、目标恢复与攻击节奏仍需逐场景记录。
-- GameTest/对照测试：当前仓库没有测试基座，尚未建立。需要覆盖完整/半 tick、Flag 守护、目标恢复、冷却重置、冻结/传送、火焰节奏、原生 Brain 只读与叠加门控。
+- GameTest/对照测试：已建立 `MobMindGameTests` 基座并跑通事件 Provider、约束、试炼成员、原生叠加门控、硬约束守卫与 Enderman 回退用例；完整/半 tick、Flag 守护、目标恢复、冷却重置、冻结/传送、火焰节奏、猪灵/疣猪兽活动与交易仍需继续补测。
 - 逐档案原版行为对照：末影人 7 点伤害/20 tick、烈焰人 60/6/100/20、恶魂 64 格/10/20/-40、猪灵与疣猪兽活动/交易/狩猎/繁殖/攻击节奏。
 
 ## 7. 首轮限制与后续补齐
 
 - 首轮仅启用单生物分支所需的通用基座；当时 TeamService/角色、Boids、Retreat、自定义 PathService/Layered 后端尚未接入。后续僵尸/骷髅批次已补齐完整/降级细节层、MoveControl 叠加、僵尸 Boids 与 Native PathService；刌民批次已启用袭击共同目标下的轻量角色组（`RaidRoleService`），完整 TeamBlackboard、Retreat 与 Layered 后端仍未建立。
 - 首轮完整/降级细节层统一为 32 格激活半径；后续僵尸/骷髅批次已实现按玩家距离划分的完整 16 格/降级 32 格差异，见[主世界僵尸与骷髅实现记录](overworld-zombie-skeleton.md)。
-- 原生 Brain 移动叠加默认关闭，开启前不能视为通过原版对照。
-- 本轮记录仅覆盖末地与下界；后续已推进主世界僵尸类、骷髅类与刌民（见[主世界僵尸与骷髅实现记录](overworld-zombie-skeleton.md)、[主世界刌民实现记录](overworld-illagers.md)）以及袭击角色组/幻术师入袭击，其余主世界种族、组合怪物与事件待后续批次推进。
+- 原生 Brain 移动叠加现已默认开启；自动化门控与边界测试通过，但逐档案游戏内原版对照仍需继续记录。
+- 本轮记录仅覆盖末地与下界；后续已推进主世界僵尸类、骷髅类、刌民、其余主世界种族、组合怪物与袭击/巡逻/试炼刷怪笼事件（见各实现记录）。
 
 ## 8. 游戏内测试反馈（2026-12-18）
 

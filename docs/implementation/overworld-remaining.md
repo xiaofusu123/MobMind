@@ -5,8 +5,8 @@
 | 范围 | 蜘蛛/洞穴蜘蛛、守卫者/远古守卫者、苦力怕、幻翼；旋风人/监守者/嘎枝原生 Brain 只读上下文 |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
 | 设计依据 | [怪物 AI 架构](../architecture/mob-ai.md)、[蜘蛛](../plans/overworld/spider.md)、[守卫者](../plans/overworld/guardian.md)、[苦力怕](../plans/overworld/creeper.md)、[幻翼](../plans/overworld/phantom.md)、[旋风人](../plans/overworld/breeze.md)、[监守者](../plans/overworld/warden.md)、[嘎枝](../plans/overworld/creaking.md) |
-| 状态 | 已编译、构建；开发专用服务器启动冒烟通过（`Done (1.678s)`，无 Mixin/AT/MobMind 异常）；GameTest 与逐场景人工对照待补 |
-| 事件边界 | 本轮按用户要求**不实现事件**；试炼刷怪笼只读上下文未建立，因此旋风人移动叠加保持关闭 |
+| 状态 | 已编译、构建；开发专用服务器启动冒烟通过；GameTest 基座、事件/原生叠加门控、硬约束守卫与试炼成员激活用例已通过，逐场景人工对照待补 |
+| 事件边界 | 试炼刷怪笼只读上下文已由事件批次落地（见[事件实现记录](events.md)）；旋风人移动叠加在唯一试炼成员、45 格硬约束可保证时启用，并受全局 `enableNativeMovementOverlay` 开关控制（当前默认开启） |
 
 ## 1. 代码边界
 
@@ -24,7 +24,7 @@
 | `ai/driver/CreeperMeleeDriver` | 等价 `MeleeAttackGoal(1.0, false)` 的接近/空挥；`Creeper.doHurtTarget` 的零伤害语义不变 |
 | `ai/profile/PhantomProfile` | 幻翼：仅在目标有效且 `attackPhase == SWOOP` 时接管；CIRCLE 与无目标释放 |
 | `ai/driver/PhantomSweepDriver` | 等价 `PhantomSweepAttackGoal` 的猫扫描/`hiss()`/中止、命中、1039 事件、碰撞/受击取消与停止清理；同时写有界前导/抬高的 `moveTargetPoint` |
-| `nativeai/BreezeNativeProfile` | 旋风人只读上下文；叠加因缺少试炼 45 格约束上下文保持关闭 |
+| `nativeai/BreezeNativeProfile` | 旋风人只读上下文；叠加默认可用，事件上下文提供唯一成员与 45 格约束后才允许 |
 | `nativeai/WardenNativeProfile` | 监守者只读上下文：目标/活动/愤怒/姿态/anger、振动、出现、钻地、音波记忆 |
 | `nativeai/CreakingNativeProfile` | 嘎枝只读上下文：目标/活动/`CAN_MOVE`/`IS_ACTIVE`/`IS_TEARING_DOWN`/`HOME_POS`、心跳保护与攻击冷却记忆 |
 | `nativeai/NativeBrainContext` | 扩展只读快照字段；Breeze/Warden/Creaking 字段仅对相应实体读取；不写任何记忆 |
@@ -85,7 +85,7 @@
   - 监守者：`AngerLevel`、是否有愤怒对象、`ROAR_TARGET`、`NEAREST_ATTACKABLE`、`VIBRATION_COOLDOWN`、`DISTURBANCE_LOCATION`、`RECENT_PROJECTILE`、`TOUCH_COOLDOWN`、`IS_EMERGING`、`DIG_COOLDOWN`、`SONIC_BOOM_COOLDOWN`、`SONIC_BOOM_SOUND_COOLDOWN`、`SONIC_BOOM_SOUND_DELAY`；
   - 嘎枝：`canMove()`、`isActive()`、`isTearingDown()`、`isHeartBound()`、`getHomePos()`、心跳 `isProtector` 只读结果、`ATTACK_COOLING_DOWN`、`NEAREST_VISIBLE_ATTACKABLE_PLAYERS` 是否存在。
 - 档案级开关 `enableBreeze`/`enableWarden`/`enableCreaking` 默认开启；关闭或全局 `enableNativeReadOnlyContext` 关闭时下一 tick 清理上下文并回到原版。
-- **旋风人移动叠加未启用**：专项方案要求叠加读取试炼刷怪笼只读成员的 `spawnerPos` 并保证永不带出 45 格；本轮按用户要求不实现事件（试炼刷怪笼 Provider 属于事件实现），无法确认成员关系或保证该硬约束，所以 `BreezeNativeProfile.canApplyOverlay` 在通过姿势/跳跃/风弹/骑乘/水中/悬浮门控后仍返回 `false`。这只保留只读上下文，符合方案“无法保证时关闭叠加、保留只读上下文或释放回原版”的回退要求。
+- **旋风人移动叠加**：`enableNativeMovementOverlay` 默认 `true`。只读 `TrialMemberContext` 写入 `NativeBrainContext`；叠加在通过姿势/跳跃/风弹/骑乘/水中/悬浮门控后，还必须确认实体是唯一试炼成员、当前位置在 45 格内且所有 `ContextConstraint` 允许。`NativeBrainManager` 在写入速度前再次检查当前与预测位置，叠加本身不会把成员带出硬约束；无试炼成员上下文、归属不明、约束不可满足或开关关闭时返回 `false`，保留只读上下文并让原版 Brain 继续移动。
 - 监守者与嘎枝按方案严格只读，`canApplyOverlay` 始终为 `false`；不移动、不寻路、不写姿态/愤怒/绑定。
 - 风弹、长跳、滑行、投射物反弹、圆环、试炼生成/成员/奖励/冷却/不祥流程，以及监守者愤怒/振动/音波/钻地/出现/咆哮，嘎枝心跳绑定/受伤转移/无敌/撕裂/冻结/攻击间隔全部保持原版。
 
@@ -113,6 +113,6 @@
 
 尚未完成：
 
-- GameTest 与逐场景人工对照：蜘蛛亮度释放/爬墙/扑击/洞穴蜘蛛毒与 Armadillo 规避；守卫者 Beam -10/0/80/60、无视线清目标、停止触发随机游走、远古 home 与挖掘疲劳；苦力怕 3/7 格膨胀方向、猫/豹猫规避、点燃/充能/爆炸与不重置 `swell`；幻翼 SWOOP/CIRCLE 切换、猫驱赶、命中/1039 事件、碰撞取消与释放恢复；旋风人/监守者/嘎枝只读断言与原版行为对照。
-- 旋风人移动叠加仍受试炼刷怪笼事件上下文阻塞；试炼刷怪笼只读 Provider、组合怪物与事件本轮均未实现。
-- 原生 Brain 的只读上下文没有写入/移动调用断言测试；完整/降级切换、MoveControl 包装恢复等既有基座测试也仍未建立。
+- GameTest 与逐场景人工对照：蜘蛛亮度释放/爬墙/扑击/洞穴蜘蛛毒与 Armadillo 规避；守卫者 Beam -10/0/80/60、无视线清目标、停止触发随机游走、远古 home 与挖掘疲劳；苦力怕 3/7 格膨胀方向、猫/豹猫规避、点燃/充能/爆炸与不重置 `swell`；幻翼 SWOOP/CIRCLE 切换、猫驱赶、命中/1039 事件、碰撞取消与释放恢复。
+- 旋风人/监守者/嘎枝已有 GameTest 覆盖试炼上下文捕获、叠加开关门控与受管原生对象的硬约束守卫；风弹、长跳、滑行、试炼成员计数与目标选择的游戏内原版对照仍需补齐。守卫通过限制速度和校正位置保证 45 格，不替换原生 Brain 行为。
+- 原生 Brain 的只读上下文尚无完整的写入/移动调用断言测试；完整/降级切换、MoveControl 包装恢复等既有基座测试仍需继续补充。

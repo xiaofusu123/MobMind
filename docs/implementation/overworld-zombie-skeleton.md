@@ -5,7 +5,7 @@
 | 范围 | 僵尸类（`zombie`、`husk`、`drowned`、`zombie_villager`、`zombified_piglin`）与骷髅类（`skeleton`、`stray`、`bogged`、`parched`、`wither_skeleton`） |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
 | 设计依据 | [怪物 AI 架构](../architecture/mob-ai.md)、[僵尸方案](../plans/overworld/zombie.md)、[骷髅方案](../plans/overworld/skeleton.md) |
-| 状态 | 已编译、构建；开发专用服务器加载验证通过；GameTest 与逐场景人工对照待补 |
+| 状态 | 已编译、构建；开发专用服务器加载验证通过；GameTest 基座与事件/试炼/组合用例已通过，逐场景人工对照待补 |
 | 前置批 | 细节层、MoveControl 包装/移动叠加、僵尸首领随行、PathService（Native）与视线站位已在本次一并补齐 |
 
 ## 1. 代码边界
@@ -24,7 +24,7 @@
 | `ai/driver/SightStance` | 骷髅有界视线站位：20 tick 遮挡后选一个可见且可达的候选点，结束条件严格受控 |
 | `ai/driver/AiTickClock` | 按 `tickCount + id` 奇偶判断完整 AI tick，用于优先级切换 |
 | `ai/MovementOverlay`、`ai/OverlayMoveControl`、`ai/MovementOverlaySupport` | MoveControl 包装器与移动叠加基座：原版输出后叠加有界水平分量；释放时恢复原 MoveControl |
-| `ai/driver/BoidsOverlay` | 僵尸类 Boids：同档案/同关卡活跃成员快照、邻居上限、分离力与安全门控 |
+| `ai/driver/BoidsOverlay` | 僵尸类 Boids：同档案/同关卡活跃成员快照、试炼同笼优先、邻居上限、分离力与安全门控 |
 | `ai/driver/ZombieLeaderService`、`ai/driver/ZombieLeaderOverlay` | 既有僵尸首领识别（原版修饰符）与群体随行锚点：16 加入/24 退出、完整细节层 |
 | `ai/path/PathService` | Native 寻路服务：路径计算/状态、10 tick 请求间隔、20→600 tick 失败退避；不移动实体 |
 | `ai/ActivationEngine` | 细节层查询、活跃成员快照、MoveControl 包装安装/恢复、Boids/首领叠加的挂载点 |
@@ -61,7 +61,7 @@
 
 ### 3.3 僵尸 Boids 与首领随行
 
-- **Boids**：`ZombieProfile.createOverlays` 只为成人 `zombie`/`husk`/`zombie_villager` 创建 `BoidsOverlay` 与 `ZombieLeaderOverlay`。Boids 只在 `enableZombieBoids` 且完整细节层时生效；邻居来自 `ActivationEngine.activeMobs(level)` 的同关卡活跃 Agent 快照，要求同 `MobProfile`、同属 Boids 档案、存活且完整细节层，按实体 ID 稳定排序后最多读取 `boidsMaxNeighbors`（默认 6）个，水平半径 3 格、垂直差 1 格。
+- **Boids**：`ZombieProfile.createOverlays` 只为成人 `zombie`/`husk`/`zombie_villager` 创建 `BoidsOverlay` 与 `ZombieLeaderOverlay`。Boids 只在 `enableZombieBoids` 且完整细节层时生效；邻居来自 `ActivationEngine.activeMobs(level)` 的同关卡活跃 Agent 快照，要求同 `MobProfile`、同属 Boids 档案、存活且完整细节层；若实体是试炼成员，同一 `spawnerPos` 的活跃同类优先于其他邻居，再按实体 ID 稳定排序后最多读取 `boidsMaxNeighbors`（默认 6）个，水平半径 3 格、垂直差 1 格。
 - Boids 权重为 `(3 - d) / 3`，归一化后按 `boidsStrength * min(1, 合力长度)` 叠加；`MovementOverlaySupport` 把水平速度限制在 0.0625 平方以内，并检查预测位置的碰撞、液体、下方支撑与火焰，不产生路径、不改变目标。使用物品（攻击/蓄力冻结）、乘骑、拴绳、液体、noAI、低于世界底部或当前速度已超上限时禁用。
 - **首领随行（群体随行级）**：`ZombieLeaderService` 只读取原版 `minecraft:leader_zombie_bonus` 属性修饰符（`MAX_HEALTH`），不创建/晋升/修改首领。首领需存活、成人、未转换、处于完整细节层；不要求首领自身有活跃 Brain。成员在 16 格内加入、24 格外退出并带滞回，每 20 tick 在成员为空时检索一次；只在完整细节层生效，离开完整层清除当前首领。
 - 移动层仅提供指向首领位置的有界水平聚拢分量（16 格内不拉，超过后按距离 4 格渐进到配置强度），不读取/跟随首领目标，不分配角色、不共享目标、不改变攻击节奏。当前实现是“群体随行”层级所需的只读领袖跟随；僵尸方案明确不使用组织协同/角色层，因此未建立 TeamBlackboard 的角色与目标情报。
@@ -114,7 +114,7 @@
 
 尚未完成：
 
-- GameTest/机制等价测试：完整射击周期、攻击接管冷却、长矛后撤、三叉戟 40 tick、避狼抢占、破门 240 tick、增援与首领属性、溺尸水陆导航、僵尸村民治愈转换、Boids 安全门控、首领加入/退出滞回、视线站位结束条件与失败退避。
+- GameTest 基座已建立，事件/试炼/原生叠加/组合用例已通过；尚需补完整射击周期、攻击接管冷却、长矛后撤、三叉戟 40 tick、避狼抢占、破门 240 tick、增援与首领属性、溺尸水陆导航、僵尸村民治愈转换、Boids 安全门控、首领加入/退出滞回、视线站位结束条件与失败退避。
 - 逐场景人工游戏内对照。
 - 自定义 Layered/异步寻路后端（当前使用 Native，符合方案允许的默认后端）。
 

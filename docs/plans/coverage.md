@@ -34,7 +34,7 @@
 | [creeper.md](overworld/creeper.md) | `creeper` | GoalSelector/引爆 | 接近/走位优化；膨胀/爆炸/掉落保持原版 |
 | [phantom.md](overworld/phantom.md) | `phantom` | GoalSelector/飞行 | 仅 SWOOP 俯冲走位优化；CIRCLE/锚点/体型/伤害/猫驱赶不变 |
 | [vex.md](overworld/vex.md) | `vex` | GoalSelector/飞行 | 保持原版 |
-| [breeze.md](overworld/breeze.md) | `breeze` | **原生 Brain** | NativeBrainAdapter：只读上下文 + 有界移动叠加 |
+| [breeze.md](overworld/breeze.md) | `breeze` | **原生 Brain** | NativeBrainAdapter：只读上下文 + 试炼约束下的有界移动叠加（默认开启，可关闭） |
 | [warden.md](overworld/warden.md) | `warden` | **原生 Brain** | NativeBrainAdapter：只读上下文 |
 | [creaking.md](overworld/creaking.md) | `creaking` | **原生 Brain** | NativeBrainAdapter：只读上下文 |
 | [zombie.md](overworld/zombie.md) | `zombie`、`husk`、`drowned`、`zombie_villager`、`zombified_piglin` | GoalSelector | 成人僵尸/尸壳近战、长矛、村庄移动、海龟蛋、首领随行、Boids；变种单列 |
@@ -82,6 +82,8 @@
 | [trial-spawner.md](events/trial-spawner.md) | 试炼刷怪笼、不祥试炼 | 只读 per-spawner 上下文；47 格硬约束（安全余量 45 格） | 骷髅、旋风人等试炼成员 |
 | [zombie-siege.md](events/zombie-siege.md) | 僵尸攻城 | 不建立专属 Provider/模式；使用普通僵尸档案 | 僵尸 |
 | [zombie-reinforcements.md](events/zombie-reinforcements.md) | 僵尸增援 | 保留原版；不转队伍 | 僵尸及继承其回调的变种 |
+
+事件实现细节与验证状态见 [事件实现记录](../implementation/events.md)。
 
 ## 4. 范围外
 

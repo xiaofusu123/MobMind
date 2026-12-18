@@ -5,6 +5,7 @@ import java.util.List;
 import com.xiaofusu.modmind.MobMindConfig;
 import com.xiaofusu.modmind.ai.MechanicsDriver;
 import com.xiaofusu.modmind.ai.MobProfile;
+import com.xiaofusu.modmind.ai.context.ContextConstraint;
 import com.xiaofusu.modmind.ai.driver.EndermanMeleeDriver;
 import com.xiaofusu.modmind.ai.driver.FloatDriver;
 
@@ -36,6 +37,13 @@ public final class EndermanProfile implements MobProfile {
     @Override
     public List<MechanicsDriver> createDrivers(Mob mob) {
         return List.of(new FloatDriver(mob), new EndermanMeleeDriver((EnderMan) mob));
+    }
+
+    @Override
+    public boolean supportsContextConstraints(Mob mob, List<ContextConstraint> constraints) {
+        // Enderman teleport callbacks change position outside navigation and
+        // velocity, so the shared movement guard cannot guarantee a radius.
+        return false;
     }
 
     @Override

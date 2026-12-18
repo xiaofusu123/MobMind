@@ -3,10 +3,10 @@
 | 项目 | 内容 |
 | --- | --- |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
-| 当前实现 | 末地与下界首轮、主世界僵尸类/骷髅类、主世界刌民、蜘蛛/洞穴蜘蛛、守卫者/远古守卫者、苦力怕、幻翼、旋风人/监守者/嘎枝原生 Brain 只读上下文，以及骑乘/多乘客组合怪物控制层已实现；含完整/降级细节层、MoveControl 叠加、僵尸 Boids/首领随行、Native PathService、骷髅视线站位、卫道士袭击门回退原版、袭击角色组、原版队长与不祥旗帜继承、幻术师入袭击；旋风人移动叠加因试炼事件上下文未实现保持关闭，见下方实现记录 |
+| 当前实现 | 末地与下界首轮、主世界僵尸类/骷髅类、主世界刌民、蜘蛛/洞穴蜘蛛、守卫者/远古守卫者、苦力怕、幻翼、旋风人/监守者/嘎枝原生 Brain 只读上下文，以及骑乘/多乘客组合怪物控制层已实现；含完整/降级细节层、MoveControl 叠加、僵尸 Boids/首领随行、Native PathService、骷髅视线站位、卫道士袭击门回退原版、袭击角色组、原版队长与不祥旗帜继承、幻术师入袭击，以及袭击/巡逻/试炼刷怪笼只读事件上下文；试炼硬约束已覆盖 AI/PathService/Boids/同笼邻居，末影人传送等未覆盖档案释放回原版；旋风人叠加在默认开启的全局开关下仅在唯一试炼成员、45 格约束满足时启用；GameTest 基座已建立并跑通 14 个事件/约束/叠加/激活/组合用例，见下方实现记录 |
 | 范围 | 41 个敌对类均有专项文档或保持原版结论（39 个非 Boss；2 个 Boss 保持原版）；变种在所属种族内；组合怪物与事件单列；详见[覆盖矩阵](plans/coverage.md) |
 | 目录分类 | 专项方案用文件夹分类：`plans/overworld/`（主世界）、`plans/nether/`（下界）、`plans/end/`（末地）、`plans/boss/`（Boss）、`plans/composite/`（组合怪物）、`plans/events/`（事件） |
-| 实现记录 | [implementation/end-and-nether.md](implementation/end-and-nether.md)、[implementation/overworld-zombie-skeleton.md](implementation/overworld-zombie-skeleton.md)、[implementation/overworld-illagers.md](implementation/overworld-illagers.md)、[implementation/overworld-remaining.md](implementation/overworld-remaining.md)、[implementation/composite-mobs.md](implementation/composite-mobs.md) |
+| 实现记录 | [implementation/end-and-nether.md](implementation/end-and-nether.md)、[implementation/overworld-zombie-skeleton.md](implementation/overworld-zombie-skeleton.md)、[implementation/overworld-illagers.md](implementation/overworld-illagers.md)、[implementation/overworld-remaining.md](implementation/overworld-remaining.md)、[implementation/composite-mobs.md](implementation/composite-mobs.md)、[implementation/events.md](implementation/events.md) |
 | 约束 | 方案文档只做设计决策；代码状态与实现记录单独维护 |
 
 ## 阅读顺序
@@ -25,6 +25,7 @@
 | [implementation/overworld-illagers.md](implementation/overworld-illagers.md) | 主世界刌民实现：六类档案与驱动、袭击角色组、幻术师枚举扩展、访问器/Mixin、验证与边界 |
 | [implementation/overworld-remaining.md](implementation/overworld-remaining.md) | 主世界剩余种族实现：蜘蛛/守卫者/苦力怕/幻翼档案与驱动、旋风人/监守者/嘎枝只读原生 Brain 上下文、访问器与未启用项 |
 | [implementation/composite-mobs.md](implementation/composite-mobs.md) | 组合怪物实现：五种原版组合的控制层、移动吸收、鸡骑士速度来源、骆驼 Brain 抑制、僵尸鹦鹉螺只读目标上下文、Mixin 登记与验证状态 |
+| [implementation/events.md](implementation/events.md) | 事件实现：ContextService、袭击/巡逻/试炼刷怪笼只读 Provider、试炼硬约束与旋风人叠加接入、僵尸攻城/增援不建 Provider 的决策与验证状态 |
 | [architecture/mob-ai.md](architecture/mob-ai.md) | 原版基线、源码约束、总体架构、控制层、寻路服务、协同框架、扩展点、性能与验收框架 |
 | `plans/overworld/` | 主世界种族：掠夺者、卫道士、唤魔者、幻术师、女巫、劫掠兽、蜘蛛、蠹虫、守卫者、苦力怕、幻翼、恼鬼、旋风人、监守者、嘎枝、僵尸、骷髅、史莱姆、巨人 |
 | `plans/nether/` | 下界种族：猪灵、疣猪兽、烈焰人、恶魂 |

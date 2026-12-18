@@ -118,8 +118,8 @@ public final class MobMindConfig {
             .comment("Enable the Creaking native-Brain read-only context.")
             .define("enableCreaking", true);
     public static final ModConfigSpec.BooleanValue ENABLE_NATIVE_MOVEMENT_OVERLAY = BUILDER
-            .comment("Allow the bounded native-Brain movement overlay. Off by default until per-profile vanilla comparison passes.")
-            .define("enableNativeMovementOverlay", false);
+            .comment("Enable the bounded native-Brain movement overlay. Per-profile activity, ride, item and event gates still apply.")
+            .define("enableNativeMovementOverlay", true);
     public static final ModConfigSpec.IntValue NATIVE_OVERLAY_MAX_NEIGHBORS = BUILDER
             .comment("Maximum nearby same-type neighbors inspected by the native-Brain movement overlay.")
             .defineInRange("nativeOverlayMaxNeighbors", 4, 1, 16);

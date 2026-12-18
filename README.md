@@ -1,7 +1,7 @@
 # MobMind
 
 MobMind 是面向 **Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21** 的怪物 AI 增强模组。
-设计文档在 [docs/README.md](docs/README.md)，当前代码覆盖末地与下界首轮、主世界僵尸类与骷髅类、主世界刌民（掠夺者、卫道士、唤魔者、幻术师、劫掠兽、女巫）、主世界蜘蛛/洞穴蜘蛛、守卫者/远古守卫者、苦力怕、幻翼、旋风人/监守者/嘎枝的原生 Brain 只读上下文，以及骑乘/多乘客组合怪物控制层。
+设计文档在 [docs/README.md](docs/README.md)，当前代码覆盖末地与下界首轮、主世界僵尸类与骷髅类、主世界刌民（掠夺者、卫道士、唤魔者、幻术师、劫掠兽、女巫）、主世界蜘蛛/洞穴蜘蛛、守卫者/远古守卫者、苦力怕、幻翼、旋风人/监守者/嘎枝的原生 Brain 只读上下文、事件只读上下文（袭击、巡逻、试炼刷怪笼），以及骑乘/多乘客组合怪物控制层。
 
 ## 当前实现
 
@@ -10,7 +10,7 @@ MobMind 是面向 **Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21** 的怪物 
 - 末影人：战斗接近与近战驱动，保留原版注视冻结、传送、搬放方块、白天清目标、愤怒与水敏感。
 - 烈焰人：战斗移动/视线与 `BlazeAttackDriver`，保留 60/6/100/20 tick 攻击节奏、火球参数、近战、缓降与高度补偿。
 - 恶魂：飞行走位与 `GhastLookDriver`，保留 `GhastShootFireballGoal`、64 格/视线门槛、火球反射与爆炸参数。
-- 猪灵、猪灵蛮兵、疣猪兽、僵尸疣猪兽：独立 `NativeBrainAdapter` 只读上下文；有界移动叠加已实现但**默认关闭**，需逐档案与原版对照后再开启。
+- 猪灵、猪灵蛮兵、疣猪兽、僵尸疣猪兽：独立 `NativeBrainAdapter` 只读上下文；有界移动叠加默认开启，可通过 `enableNativeMovementOverlay` 关闭，并受各自 Activity、骑乘、使用物品、繁殖与规避门控。
 - 僵尸类（`zombie`、`husk`、`drowned`、`zombie_villager`、`zombified_piglin`）：`ZombieProfile`；近战、长矛、溺尸三叉戟与白天去水的原版等价驱动；成人僵尸/尸壳/僵尸村民在完整细节层启用 Boids 与既有僵尸首领随行；保留警报、破门、增援、首领属性、转换、愤怒与溺尸水陆导航。
 - 骷髅类（`skeleton`、`stray`、`bogged`、`parched`、`wither_skeleton`）：`SkeletonProfile`；持弓等价驱动（攻击间隔从实体读取）、避狼优先级、凋灵骷髅近战；遮挡超过 20 tick 时经 Native `PathService` 验证的有界视线站位；保留日照限制、箭矢效果、粉雪转换与武器切换释放。
 - 刌民：掠夺者弩攻击、卫道士近战/Johnny 与巡逻排除（袭击木门/铜门上下文释放回原版，保留原版开门/破门竞争）、唤魔者/幻术师法术姿态与施法锁定、幻术师弓、劫掠兽重近战、女巫治疗筛选/确定性自饮/投掷；六类均保留浮水、避 Creaking（唤魔者另避玩家）、目标选择与受击警报。
@@ -18,12 +18,13 @@ MobMind 是面向 **Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21** 的怪物 
 - 守卫者/远古守卫者：`GuardianProfile`；仅在有目标且在水中的守卫者上接管，`GuardianBeamDriver` 等价复现 `GuardianAttackGoal` 的 -10 预热、事件 21、80/60 tick Beam、伤害与停止清理；远古保留 home 16 格限制。
 - 苦力怕：`CreeperProfile`；`CreeperSwellDriver` 等价 `SwellGoal` 只写膨胀方向，膨胀占用 MOVE 时停止规避与接近，爆炸、点燃、充能、摔落增胀与猫/豹猫规避保持原版。
 - 幻翼：`PhantomProfile`；仅在 SWOOP 相位接管，`PhantomSweepDriver` 等价复现猫驱赶、0.2 膨大命中、1039 事件、碰撞/受击取消与停止清理，并对 `moveTargetPoint` 做有界前导/高度避障；CIRCLE 始终释放。
-- 旋风人/监守者/嘎枝：独立 `NativeBrainProfile` 只读上下文（目标、Activity、姿态与各自跳跃/风弹、愤怒/振动/钻地、心跳绑定/冻结记忆）；监守者与嘎枝严格只读，旋风人移动叠加因本轮不实现试炼刷怪笼事件上下文而保持关闭。
+- 旋风人/监守者/嘎枝：独立 `NativeBrainProfile` 只读上下文（目标、Activity、姿态与各自跳跃/风弹、愤怒/振动/钻地、心跳绑定/冻结记忆，旋风人另含试炼成员上下文）；监守者与嘎枝严格只读。旋风人移动叠加在唯一试炼成员且 45 格硬约束可保证时启用，并受全局开关与自身姿态/跳跃/风弹/骑乘/水中/悬浮门控。
 - 组合怪物：独立 `CompositeControl` 控制层在服务端识别原版鸡骑士、蜘蛛骑士、袭击劫掠兽骑手、骆驼尸壳商队和僵尸鹦鹉螺骑兵；每个组合只保留一个移动所有者，非所有者的导航/MoveControl 输出被吸收，攻击、施法、装填与视线照常运行。蜘蛛恢复自身移动、近战与扑击；掠夺者/唤魔者/卫道士骑手不再停下或拖慢劫掠兽；骆驼尸壳原生 Brain 在骑乘期间暂停；僵尸鹦鹉螺以只读的骑手当前目标驱动原版冲刺并在冲刺期间临时接管移动；鸡骑士只把有效速度来源改为骑手 `MOVEMENT_SPEED`。其余原版组合保持原版，普通 Brain 档案继续在骑乘状态释放。
-- 袭击：只读 `RaidRoleService` 按 `袭击 + 波次 + 共同目标` 分配 `HOLD_RANGE`/`PRESSURE`/`FLANK`（组上限 6）；无存活队长或原版袭击移动 Goal 运行时释放，保留原版不祥旗帜主动拾取与队长继承；并通过 NeoForge 枚举扩展追加 `MOBMIND_ILLUSIONER` 入袭击波次。
+- 袭击：只读 `RaidContextProvider` 提供波次队长与袭击状态，`RaidRoleService` 按 `袭击 + 波次 + 共同目标` 分配 `HOLD_RANGE`/`PRESSURE`/`FLANK`（组上限 6）；无存活队长或原版袭击移动 Goal 运行时释放，保留原版不祥旗帜主动拾取与队长继承；并通过 NeoForge 枚举扩展追加 `MOBMIND_ILLUSIONER` 入袭击波次。
+- 事件上下文：`ContextService` 统一注册 `RaidContextProvider`、`PatrolContextProvider`、`TrialSpawnerContextProvider`，只读原版袭击/巡逻/试炼刷怪笼状态并提供 epoch 与硬约束；巡逻上下文不授权角色、袭击优先；试炼硬约束在 AI 输出后、travel 前钳制速度并在 step 末尾校正位置，`PathService` 与同笼 Boids 也读取约束；无法由移动守卫保证的档案（末影人传送）仍释放回原版，多刷怪笼归属不明时不接管。
 - 潜影贝、末影螨：按方案保持原版，不注册 GoalSelector 档案。
 
-源码审计、接入边界与未完成验收见[末地与下界实现记录](docs/implementation/end-and-nether.md)、[主世界僵尸与骷髅实现记录](docs/implementation/overworld-zombie-skeleton.md)、[主世界刌民实现记录](docs/implementation/overworld-illagers.md)、[主世界剩余种族实现记录](docs/implementation/overworld-remaining.md)和[组合怪物实现记录](docs/implementation/composite-mobs.md)。
+源码审计、接入边界与未完成验收见[末地与下界实现记录](docs/implementation/end-and-nether.md)、[主世界僵尸与骷髅实现记录](docs/implementation/overworld-zombie-skeleton.md)、[主世界刌民实现记录](docs/implementation/overworld-illagers.md)、[主世界剩余种族实现记录](docs/implementation/overworld-remaining.md)、[组合怪物实现记录](docs/implementation/composite-mobs.md)和[事件实现记录](docs/implementation/events.md)。
 
 ## 构建
 
@@ -35,12 +36,12 @@ MobMind 是面向 **Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21** 的怪物 
 ## 服务端配置
 
 配置位于 `config/mobmind-server.toml`。默认开启末影人、烈焰人、恶魂、僵尸类、骷髅类、刌民各档案（`enablePillager`、`enableVindicator`、`enableEvoker`、`enableIllusioner`、`enableRavager`、`enableWitch`）、蜘蛛/守卫者/苦力怕/幻翼（`enableSpider`、`enableGuardian`、`enableCreeper`、`enablePhantom`）、袭击角色组（`enableRaidRoles`）、完整/降级细节层、僵尸 Boids（`enableZombieBoids`）与首领随行（`enableZombieLeaderFollow`），以及原生 Brain 只读上下文（`enableNativeReadOnlyContext`、`enableBreeze`、`enableWarden`、`enableCreaking`）。
-组合控制层独立于普通档案：`enableCompositeMobs` 为主开关，`enableChickenJockey`、`enableSpiderJockey`、`enableRavagerRider`、`enableCamelHuskCaravan`、`enableZombieNautilusJockey` 可按组合单独关闭；关闭后回到原版行为。`enableNativeMovementOverlay` 默认为 `false`。关闭 `enableTacticalBrains` 后，所有 GoalSelector 接管会在下一个完整 AI tick 释放回原版。
+组合控制层独立于普通档案：`enableCompositeMobs` 为主开关，`enableChickenJockey`、`enableSpiderJockey`、`enableRavagerRider`、`enableCamelHuskCaravan`、`enableZombieNautilusJockey` 可按组合单独关闭；关闭后回到原版行为。`enableNativeMovementOverlay` 默认为 `true`。关闭 `enableTacticalBrains` 后，所有 GoalSelector 接管会在下一个完整 AI tick 释放回原版。
 
 ## 边界
 
 - 只在服务端运行，不添加网络包、客户端依赖、NBT 或跨存档状态。
 - 不新增目标选择/传播，不修改伤害、属性、掉落、装备和生成；例外仅为女巫治疗候选收紧、幻术师追加进袭击波次（两者见专项方案）；不创建或晋升首领。
 - 恶魂首次索敌保留原版 `|目标.y - 自身.y| <= 4.0` 过滤（锁定后不再重检 y 差，丢失目标后重新索敌仍受此限制）；本轮不改动。
-- 当前启用完整/降级细节层、MoveControl 移动叠加、僵尸 Boids 与既有首领随行、Native `PathService`、骷髅有界视线站位，以及袭击共同目标下的轻量组织角色组；Retreat 与自定义 Layered/异步寻路后端尚未启用。村庄移动与海龟蛋 Goal 在有攻击目标时被更高优先级攻击/长矛 Goal 阻塞，无目标时由原版运行。旋风人移动叠加因试炼刷怪笼只读上下文未实现而保持关闭。详见实现记录。
+- 当前启用完整/降级细节层、MoveControl 移动叠加、僵尸 Boids 与既有首领随行、Native `PathService`、骷髅有界视线站位、袭击共同目标下的轻量组织角色组，以及袭击/巡逻/试炼刷怪笼只读事件上下文；Retreat 与自定义 Layered/异步寻路后端尚未启用。村庄移动与海龟蛋 Goal 在有攻击目标时被更高优先级攻击/长矛 Goal 阻塞，无目标时由原版运行。试炼成员中导航/速度型档案继续执行 Brain，并由硬约束守卫保证不越界；末影人传送等未覆盖行为释放回原版。`enableNativeMovementOverlay` 默认开启，旋风人仅在满足唯一试炼成员与 45 格约束时移动。详见实现记录。
 - 组合控制层不合并骑手与坐骑，不新增目标选择或目标传播，不写 `ATTACK_TARGET`/`ANGRY_AT`，不修改属性、伤害、冷却、掉落、装备、生成事件、NBT 或客户端状态；只按原版结构与 NeoForge 出生原因识别方案列出的组合，常规命令/整合包自定义组合与其余原版组合保持原版。僵尸鹦鹉螺冲刺读取骑手已有目标属于既定只读例外。

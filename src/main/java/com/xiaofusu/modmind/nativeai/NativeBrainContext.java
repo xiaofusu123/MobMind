@@ -1,5 +1,8 @@
 package com.xiaofusu.modmind.nativeai;
 
+import com.xiaofusu.modmind.ai.context.TrialMemberContext;
+import com.xiaofusu.modmind.ai.context.TrialSpawnerContextProvider;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -23,7 +26,9 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>The Breeze, Warden and Creaking sections are only populated for those
  * entity types; their booleans simply read whether the vanilla memory is
- * present at capture time.</p>
+ * present at capture time. The trial-spawner section is populated from the
+ * read-only provider for every entity; membership is never inferred from
+ * position or timing.</p>
  */
 public record NativeBrainContext(
         @Nullable LivingEntity target,
@@ -78,13 +83,15 @@ public record NativeBrainContext(
         @Nullable BlockPos creakingHomePos,
         boolean creakingProtectedByHeart,
         boolean creakingAttackCoolingDown,
-        boolean creakingNearestVisibleAttackablePlayers) {
+        boolean creakingNearestVisibleAttackablePlayers,
+        @Nullable TrialMemberContext trialMember) {
 
     public static NativeBrainContext capture(Mob mob) {
         Brain<?> brain = mob.getBrain();
         Breeze breeze = mob instanceof Breeze breezeMob ? breezeMob : null;
         Warden warden = mob instanceof Warden wardenMob ? wardenMob : null;
         Creaking creaking = mob instanceof Creaking creakingMob ? creakingMob : null;
+        TrialMemberContext trialMember = TrialSpawnerContextProvider.memberContextOf(mob);
 
         BlockPos creakingHome = creaking != null ? creaking.getHomePos() : null;
         boolean creakingProtected = false;
@@ -146,7 +153,8 @@ public record NativeBrainContext(
                 creakingHome,
                 creakingProtected,
                 creaking != null && brain.hasMemoryValue(MemoryModuleType.ATTACK_COOLING_DOWN),
-                creaking != null && brain.hasMemoryValue(MemoryModuleType.NEAREST_VISIBLE_ATTACKABLE_PLAYERS));
+                creaking != null && brain.hasMemoryValue(MemoryModuleType.NEAREST_VISIBLE_ATTACKABLE_PLAYERS),
+                trialMember);
     }
 
     private static boolean isConverting(Mob mob) {

@@ -7,6 +7,11 @@ import net.minecraft.world.entity.schedule.Activity;
 
 public final class HoglinNativeProfile implements NativeBrainProfile {
     @Override
+    public boolean supportsContextConstraints() {
+        return true;
+    }
+
+    @Override
     public NativeBrainContext read(Mob mob) {
         return NativeBrainContext.capture(mob);
     }

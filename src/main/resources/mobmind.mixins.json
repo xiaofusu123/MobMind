@@ -3,6 +3,7 @@
   "package": "com.xiaofusu.modmind.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "BlockEntityTrialSpawnerMixin",
     "BrainCompositeMixin",
     "CamelCompositeMixin",
     "ChargeAttackCompositeMixin",

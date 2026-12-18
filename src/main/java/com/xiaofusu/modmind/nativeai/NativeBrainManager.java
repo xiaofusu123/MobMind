@@ -10,6 +10,8 @@ import java.util.Set;
 
 import com.xiaofusu.modmind.MobMind;
 import com.xiaofusu.modmind.MobMindConfig;
+import com.xiaofusu.modmind.ai.context.ContextConstraint;
+import com.xiaofusu.modmind.ai.context.ContextService;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -128,6 +130,25 @@ public final class NativeBrainManager {
     }
 
     /**
+     * True when this entity has an active native adapter whose profile opts
+     * into the shared event hard-constraint guard. Warden/Creaking remain
+     * strictly read-only and return false.
+     */
+    public static boolean isConstraintManaged(Mob mob) {
+        if (!(mob.level() instanceof ServerLevel level)) {
+            return false;
+        }
+
+        LevelState state = LEVELS.get(level);
+        if (state == null) {
+            return false;
+        }
+
+        NativeBrainAgent agent = state.agents.get(mob);
+        return agent != null && agent.profile.supportsContextConstraints();
+    }
+
+    /**
      * Called at the tail of Mob.serverAiStep, after MoveControl output and
      * before LivingEntity.travel.
      */
@@ -186,6 +207,7 @@ public final class NativeBrainManager {
             return;
         }
 
+        List<ContextConstraint> constraints = ContextService.constraintsFor(mob);
         Vec3 currentDelta = mob.getDeltaMovement();
         double horizontalSpeedSq = currentDelta.x * currentDelta.x + currentDelta.z * currentDelta.z;
         if (horizontalSpeedSq > MAX_OVERLAY_SPEED_SQ) {
@@ -240,6 +262,12 @@ public final class NativeBrainManager {
         }
 
         Vec3 predictedDelta = add.scale(4.0D);
+        if (!allowsAll(constraints, mob.getX() + predictedDelta.x, mob.getY(), mob.getZ() + predictedDelta.z)
+                || !allowsAll(constraints, mob.getX() + add.x, mob.getY(), mob.getZ() + add.z)) {
+            // Never let the overlay itself leave an event's hard boundary.
+            return;
+        }
+
         if (!mob.level().noCollision(mob, mob.getBoundingBox().move(predictedDelta))) {
             return;
         }
@@ -264,6 +292,20 @@ public final class NativeBrainManager {
         }
 
         mob.setDeltaMovement(nextX, currentDelta.y, nextZ);
+    }
+
+    private static boolean allowsAll(
+            List<ContextConstraint> constraints,
+            double x,
+            double y,
+            double z) {
+        for (ContextConstraint constraint : constraints) {
+            if (!constraint.allows(x, y, z)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static double nearestPlayerDistanceSq(ServerLevel level, Mob mob) {

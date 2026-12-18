@@ -11,6 +11,8 @@ import java.util.Set;
 
 import com.xiaofusu.modmind.MobMind;
 import com.xiaofusu.modmind.MobMindConfig;
+import com.xiaofusu.modmind.ai.context.ContextConstraint;
+import com.xiaofusu.modmind.ai.context.ContextService;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -99,6 +101,15 @@ public final class ActivationEngine {
                     }
                 }
 
+                if (!release) {
+                    try {
+                        release = !satisfiesContextConstraints(agent.profile, mob);
+                    } catch (RuntimeException exception) {
+                        agent.fail("context constraint check", exception);
+                        release = true;
+                    }
+                }
+
                 if (release) {
                     release(state, agent);
                     continue;
@@ -154,6 +165,9 @@ public final class ActivationEngine {
 
             boolean canActivate;
             try {
+                if (!satisfiesContextConstraints(profile, mob)) {
+                    continue;
+                }
                 canActivate = profile.canActivate(mob);
             } catch (RuntimeException exception) {
                 MobMind.LOGGER.error(
@@ -323,6 +337,20 @@ public final class ActivationEngine {
         if (target instanceof Player player && (player.isCreative() || player.isSpectator())) {
             mob.setTarget(null);
         }
+    }
+
+    private static boolean satisfiesContextConstraints(MobProfile profile, Mob mob) {
+        if (ContextService.deniesBrainActivation(mob)) {
+            return false;
+        }
+
+        List<ContextConstraint> constraints = ContextService.constraintsFor(mob);
+        if (constraints.isEmpty()) {
+            return true;
+        }
+
+        return ContextService.withinConstraints(mob, constraints)
+                && profile.supportsContextConstraints(mob, constraints);
     }
 
     /**

@@ -77,6 +77,8 @@
 | [zombie-siege.md](events/zombie-siege.md) | 僵尸攻城 | 不建立专属 Provider/模式；使用普通僵尸档案 | 僵尸 |
 | [zombie-reinforcements.md](events/zombie-reinforcements.md) | 僵尸增援 | 保留原版；不转队伍 | 僵尸及继承其回调的变种 |
 
+事件实现状态、Provider 边界与验证记录见 [事件实现记录](../implementation/events.md)。
+
 ## 3. 共同约束
 
 以下约束由多个专项共享；各文档不重复展开。

@@ -1,5 +1,7 @@
 package com.xiaofusu.modmind.mixin;
 
+import com.xiaofusu.modmind.ai.ActivationEngine;
+import com.xiaofusu.modmind.ai.context.ContextService;
 import com.xiaofusu.modmind.nativeai.NativeBrainManager;
 
 import net.minecraft.world.entity.Mob;
@@ -17,6 +19,22 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MobServerAiStepMixin {
     @Inject(method = "serverAiStep", at = @At("TAIL"))
     private void mobmind$afterServerAiStep(CallbackInfo callback) {
-        NativeBrainManager.applyOverlay((Mob) (Object) this);
+        Mob mob = (Mob) (Object) this;
+        NativeBrainManager.applyOverlay(mob);
+        if (mobmind$isConstraintManaged(mob)) {
+            ContextService.enforceMovementConstraints(mob);
+        }
+    }
+
+    @Inject(method = "aiStep", at = @At("TAIL"))
+    private void mobmind$afterAiStep(CallbackInfo callback) {
+        Mob mob = (Mob) (Object) this;
+        if (mobmind$isConstraintManaged(mob)) {
+            ContextService.enforcePositionConstraints(mob);
+        }
+    }
+
+    private static boolean mobmind$isConstraintManaged(Mob mob) {
+        return ActivationEngine.isActive(mob) || NativeBrainManager.isConstraintManaged(mob);
     }
 }

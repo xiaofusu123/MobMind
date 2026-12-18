@@ -2,6 +2,7 @@ package com.xiaofusu.modmind.ai;
 
 import java.util.List;
 
+import com.xiaofusu.modmind.ai.context.ContextConstraint;
 import com.xiaofusu.modmind.ai.role.RaidRoleKind;
 
 import net.minecraft.world.entity.LivingEntity;
@@ -24,6 +25,17 @@ public interface MobProfile {
      */
     default boolean shouldRelease(Mob mob) {
         return false;
+    }
+
+    /**
+     * Whether this profile can honor all read-only hard constraints supplied
+     * by active event contexts. Goal movement is clamped at pre-travel and
+     * post-step hooks, so navigation/velocity profiles can rely on the
+     * default. Profiles with unguarded position changes (for example
+     * Enderman teleporting) must override this to false.
+     */
+    default boolean supportsContextConstraints(Mob mob, List<ContextConstraint> constraints) {
+        return true;
     }
 
     /**

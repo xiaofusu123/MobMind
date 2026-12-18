@@ -2,6 +2,11 @@ package com.xiaofusu.modmind.ai.illager;
 
 import java.util.Set;
 
+import com.xiaofusu.modmind.ai.context.PatrolContextProvider;
+import com.xiaofusu.modmind.ai.context.PatrolEventContext;
+import com.xiaofusu.modmind.ai.context.RaidContextProvider;
+import com.xiaofusu.modmind.ai.context.RaidEventContext;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
@@ -14,7 +19,6 @@ import net.minecraft.world.entity.monster.illager.Illusioner;
 import net.minecraft.world.entity.monster.illager.Pillager;
 import net.minecraft.world.entity.monster.illager.SpellcasterIllager;
 import net.minecraft.world.entity.monster.illager.Vindicator;
-import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.BowItem;
@@ -53,11 +57,8 @@ public final class IllagerAccess {
      * entirely vanilla.
      */
     public static boolean isInPatrolContext(PatrollingMonster monster) {
-        if (!isPatrolling(monster)) {
-            return false;
-        }
-
-        return !(monster instanceof Raider raider) || !raider.hasActiveRaid();
+        PatrolEventContext context = PatrolContextProvider.contextOf(monster);
+        return context != null && !context.activeRaid();
     }
 
     public static boolean isJohnny(Vindicator vindicator) {
@@ -159,16 +160,11 @@ public final class IllagerAccess {
      * raider's wave. A raider outside a raid is an individual combatant.
      */
     public static boolean hasUsableRaidContext(Raider raider) {
-        Raid raid = raider.getCurrentRaid();
-        if (raid == null) {
+        RaidEventContext context = RaidContextProvider.contextOf(raider);
+        if (context == null) {
             return true;
         }
 
-        if (!raid.isActive() || raid.isOver()) {
-            return false;
-        }
-
-        Raider leader = raid.getLeader(raider.getWave());
-        return leader != null && leader.isAlive() && !leader.isRemoved();
+        return context.active() && !context.over() && context.leaderAlive();
     }
 }

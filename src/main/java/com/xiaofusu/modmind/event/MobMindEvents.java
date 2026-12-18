@@ -2,6 +2,7 @@ package com.xiaofusu.modmind.event;
 
 import com.xiaofusu.modmind.MobMind;
 import com.xiaofusu.modmind.ai.ActivationEngine;
+import com.xiaofusu.modmind.ai.context.ContextService;
 import com.xiaofusu.modmind.ai.goal.WitchTargeting;
 import com.xiaofusu.modmind.ai.role.RaidRoleService;
 import com.xiaofusu.modmind.composite.CompositeControl;
@@ -38,6 +39,7 @@ public final class MobMindEvents {
     public static void onEntityLeave(EntityLeaveLevelEvent event) {
         if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof Mob mob) {
             ActivationEngine.onMobLeave(level, mob);
+            ContextService.onEntityLeave(level, mob);
             CompositeControl.onMobLeave(level, mob);
             NativeBrainManager.onMobLeave(level, mob);
         }
@@ -46,6 +48,7 @@ public final class MobMindEvents {
     @SubscribeEvent
     public static void onLevelTick(LevelTickEvent.Pre event) {
         if (event.getLevel() instanceof ServerLevel level) {
+            ContextService.onLevelTick(level);
             ActivationEngine.onLevelTick(level);
             CompositeControl.onLevelTick(level);
             RaidRoleService.onLevelTick(level);
@@ -56,6 +59,7 @@ public final class MobMindEvents {
     @SubscribeEvent
     public static void onLevelUnload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel level) {
+            ContextService.onLevelUnload(level);
             ActivationEngine.onLevelUnload(level);
             CompositeControl.onLevelUnload(level);
             RaidRoleService.onLevelUnload(level);

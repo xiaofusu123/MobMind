@@ -11,6 +11,8 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.ModContainer;
 import com.xiaofusu.modmind.ai.MobProfiles;
+import com.xiaofusu.modmind.ai.context.ContextService;
+import com.xiaofusu.modmind.gametest.MobMindGameTests;
 import com.xiaofusu.modmind.nativeai.NativeBrainProfiles;
 
 import net.minecraft.world.entity.raid.Raid;
@@ -25,6 +27,8 @@ public class MobMind {
         modContainer.registerConfig(ModConfig.Type.SERVER, MobMindConfig.SPEC);
         MobProfiles.bootstrap();
         NativeBrainProfiles.bootstrap();
+        ContextService.bootstrap();
+        modEventBus.addListener(MobMindGameTests::register);
         LOGGER.debug("Raid.RaiderType values: {}", Arrays.toString(Raid.RaiderType.values()));
     }
 }

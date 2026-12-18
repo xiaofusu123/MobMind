@@ -1,12 +1,18 @@
 package com.xiaofusu.modmind.ai.path;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
+import com.xiaofusu.modmind.ai.context.ContextConstraint;
+import com.xiaofusu.modmind.ai.context.ContextService;
+
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -87,6 +93,13 @@ public final class PathService {
             return new Result(Status.UNREACHABLE, null);
         }
 
+        List<ContextConstraint> constraints = ContextService.constraintsFor(mob);
+        if (!constraints.isEmpty() && !pathWithinConstraints(path, constraints)) {
+            state.failureCount++;
+            state.nextAllowedGameTime = now + backoffTicks(state.failureCount);
+            return new Result(Status.UNREACHABLE, null);
+        }
+
         state.failureCount = 0;
         state.nextAllowedGameTime = now + REQUEST_INTERVAL_TICKS;
         return new Result(Status.SUCCESS, path);
@@ -110,6 +123,20 @@ public final class PathService {
     private static long backoffTicks(int failureCount) {
         int shift = Math.min(Math.max(failureCount - 1, 0), 5);
         return Math.min(MAX_BACKOFF_TICKS, INITIAL_BACKOFF_TICKS << shift);
+    }
+
+    private static boolean pathWithinConstraints(Path path, List<ContextConstraint> constraints) {
+        for (int index = 0; index < path.getNodeCount(); index++) {
+            Node node = path.getNode(index);
+            Vec3 nodeCenter = new Vec3(node.x + 0.5D, node.y, node.z + 0.5D);
+            for (ContextConstraint constraint : constraints) {
+                if (!constraint.allows(nodeCenter)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     private static final class RequestState {

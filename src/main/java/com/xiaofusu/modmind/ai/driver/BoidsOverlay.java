@@ -10,6 +10,8 @@ import com.xiaofusu.modmind.ai.MobProfile;
 import com.xiaofusu.modmind.ai.MobProfiles;
 import com.xiaofusu.modmind.ai.MovementOverlay;
 import com.xiaofusu.modmind.ai.MovementOverlaySupport;
+import com.xiaofusu.modmind.ai.context.TrialMemberContext;
+import com.xiaofusu.modmind.ai.context.TrialSpawnerContextProvider;
 import com.xiaofusu.modmind.ai.profile.ZombieProfile;
 
 import net.minecraft.server.level.ServerLevel;
@@ -22,6 +24,7 @@ import net.minecraft.world.phys.Vec3;
  * Bounded separation for adult zombie, husk and zombie villager agents. The
  * neighbor set is the active-agent snapshot of the same level and profile;
  * it is never a world entity scan and never creates a path or decision.
+ * Active members of the same trial spawner are preferred among neighbors.
  */
 public final class BoidsOverlay implements MovementOverlay {
     private static final double NEIGHBOR_RADIUS = 3.0D;
@@ -40,7 +43,9 @@ public final class BoidsOverlay implements MovementOverlay {
         }
 
         MobProfile profile = MobProfiles.get(mob.getType());
-        List<Mob> neighbors = new ArrayList<>();
+        TrialMemberContext ownTrial = TrialSpawnerContextProvider.memberContextOf(mob);
+        List<Mob> sameCage = new ArrayList<>();
+        List<Mob> otherCages = new ArrayList<>();
         for (Mob other : ActivationEngine.activeMobs(level)) {
             if (other == mob
                     || other.isRemoved()
@@ -63,14 +68,27 @@ public final class BoidsOverlay implements MovementOverlay {
                 continue;
             }
 
-            neighbors.add(other);
+            if (ownTrial != null) {
+                TrialMemberContext otherTrial = TrialSpawnerContextProvider.memberContextOf(other);
+                if (otherTrial != null
+                        && otherTrial.spawner().spawnerPos().equals(ownTrial.spawner().spawnerPos())) {
+                    sameCage.add(other);
+                    continue;
+                }
+            }
+
+            otherCages.add(other);
         }
 
-        if (neighbors.isEmpty()) {
+        if (sameCage.isEmpty() && otherCages.isEmpty()) {
             return;
         }
 
-        neighbors.sort(Comparator.comparingInt(Entity::getId));
+        sameCage.sort(Comparator.comparingInt(Entity::getId));
+        otherCages.sort(Comparator.comparingInt(Entity::getId));
+        List<Mob> neighbors = new ArrayList<>(sameCage.size() + otherCages.size());
+        neighbors.addAll(sameCage);
+        neighbors.addAll(otherCages);
         int limit = Math.min(MobMindConfig.BOIDS_MAX_NEIGHBORS.getAsInt(), neighbors.size());
         Vec3 push = Vec3.ZERO;
         for (int index = 0; index < limit; index++) {

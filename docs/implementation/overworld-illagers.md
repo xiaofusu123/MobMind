@@ -5,7 +5,7 @@
 | 范围 | 掠夺者、卫道士、唤魔者、幻术师、劫掠兽、女巫；袭击角色组与幻术师入袭击 |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
 | 设计依据 | [怪物 AI 架构](../architecture/mob-ai.md)、[掠夺者](../plans/overworld/pillager.md)、[卫道士](../plans/overworld/vindicator.md)、[唤魔者](../plans/overworld/evoker.md)、[幻术师](../plans/overworld/illusioner.md)、[劫掠兽](../plans/overworld/ravager.md)、[女巫](../plans/overworld/witch.md)、[袭击](../plans/events/raid.md) |
-| 状态 | 已编译、构建；开发专用服务器启动、枚举扩展与六类实体生成冒烟通过；GameTest 与逐场景人工对照待补 |
+| 状态 | 已编译、构建；开发专用服务器启动、枚举扩展与六类实体生成冒烟通过；GameTest 基座已建立，逐场景人工对照待补 |
 
 ## 1. 代码边界
 
@@ -130,8 +130,8 @@
 
 尚未完成：
 
-- GameTest / 机制等价测试与逐场景人工对照：弩完整周期与装填中断、女巫 60 tick/治疗筛选/确定性自饮、幻术师弓与法术抢占、唤魔者 10/10/20 预热与 40/100/60 施法、劫掠兽眩晕/咆哮/攻击动画、袭击门上下文释放后原版 1/5 破门与 `RaiderOpenDoorGoal` 开门竞争、袭击角色组与队长继承。
-- 骑乘组合修复（[组合怪物方案](../plans/composite/composite-mobs.md)）本轮未实现；六类普通档案在骑乘时释放。
+- 机制等价测试与逐场景人工对照：弩完整周期与装填中断、女巫 60 tick/治疗筛选/确定性自饮、幻术师弓与法术抢占、唤魔者 10/10/20 预热与 40/100/60 施法、劫掠兽眩晕/咆哮/攻击动画、袭击门上下文释放后原版 1/5 破门与 `RaiderOpenDoorGoal` 开门竞争、袭击角色组与队长继承。
+- 骑乘组合修复已由 `CompositeControl` 实现（见[组合怪物实现记录](composite-mobs.md)）；六类普通档案仍在骑乘时释放。
 - Boids、Retreat、Layered/异步寻路后端未启用。
 
 ## 12. 已知实现选择与边界
