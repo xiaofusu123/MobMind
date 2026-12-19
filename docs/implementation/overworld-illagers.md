@@ -5,7 +5,7 @@
 | 范围 | 掠夺者、卫道士、唤魔者、幻术师、劫掠兽、女巫；袭击角色组与幻术师入袭击 |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
 | 设计依据 | [怪物 AI 架构](../architecture/mob-ai.md)、[掠夺者](../plans/overworld/pillager.md)、[卫道士](../plans/overworld/vindicator.md)、[唤魔者](../plans/overworld/evoker.md)、[幻术师](../plans/overworld/illusioner.md)、[劫掠兽](../plans/overworld/ravager.md)、[女巫](../plans/overworld/witch.md)、[袭击](../plans/events/raid.md) |
-| 状态 | 已编译、构建；开发专用服务器启动、枚举扩展与六类实体生成冒烟通过；GameTest 共 52 个 MobMind 用例（另有原版默认用例，共 53 个）全部通过；袭击小队/共享穿村/小队 Boids/安全移动见 [raid-squad.md](raid-squad.md)，Layered/异步寻路见 [layered-pathfinding.md](layered-pathfinding.md)，Boss 见 [boss.md](boss.md)；逐场景人工对照待补 |
+| 状态 | 已编译、构建；开发专用服务器启动、枚举扩展与六类实体生成冒烟通过；GameTest 共 53 个 MobMind 用例（另有原版默认用例，共 54 个）全部通过；袭击小队/共享穿村/小队 Boids/安全移动见 [raid-squad.md](raid-squad.md)，Layered/异步寻路见 [layered-pathfinding.md](layered-pathfinding.md)，Boss 见 [boss.md](boss.md)；逐场景人工对照待补 |
 
 ## 1. 代码边界
 
@@ -122,8 +122,8 @@
 
 已执行：
 
-- `./gradlew compileJava --offline -I build/local-repo.init.gradle`：通过。
-- `./gradlew build --offline -I build/local-repo.init.gradle`：通过，产物 `build/libs/mobmind-1.0.0.jar`。
+- `./gradlew compileJava`：通过。
+- `./gradlew build`：通过，产物 `build/libs/mobmind-1.0.0.jar`。
 - 卫道士袭击门上下文修复后再次 `compileJava`/`build` 通过；按用户叫停测试的要求未再启动游戏复测。
 - 开发专用服务器启动：`Done (1.1–1.5s)`，配置项正常写入，Mixin/AT/枚举扩展加载无异常。
 - 服务器启动日志的 `Raid.RaiderType.values()` 确认 `MOBMIND_ILLUSIONER` 已追加在 `RAVAGER` 之后。
@@ -146,3 +146,9 @@
 - 幻术师入袭击是静态枚举扩展，未提供独立开关；关闭 `enableIllusioner` 只关闭其 Brain 档案，不改变其仍可按原版波次生成/作为袭击成员。
 - 原版 `PatrollingMonster.setPatrolLeader(true)` 同时把 `patrolling` 置真，袭击队长也会带该标记；本实现按袭击方案“袭击上下文优先”把它视为非巡逻上下文，而不是按标记本身永久排除队长。非袭击巡逻队的行为不变。
 - 卫道士不在 Brain 内自行复现破门：无 Flag 的 `RaiderOpenDoorGoal` 在 goal 更新阶段会先于 Brain 宿主执行，Brain 内维护 240 tick 进度会被它与导航路径的交互破坏。按专项方案的门上下文回退分支，改为释放回原版两个 Goal 的竞争；原版破门的 1/5 概率、240 tick 与难度限制保持不变。
+
+## 13. 本轮重构加固
+
+- `AvoidanceDriver.reissueNavigation` 修正为规避状态有效且存在路径时恢复导航；卫道士被 Creaking 规避抢占后不再丢失规避路径。
+- 卫道士/劫掠兽的 `TacticSource` 通过 `TacticSnapshot` 一次取得 tactic 与 epoch，避免同一 tick 重复校验角色。
+- `RaidRoleService` 的 role epoch 按成员单调递增；角色短时失效后重新获得不会从 1 重新开始。

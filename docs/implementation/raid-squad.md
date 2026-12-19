@@ -5,7 +5,7 @@
 | 范围 | 袭击小队台账、共享穿村路点、无目标移动 Goal、战斗角色、支援跟随、女巫跟随自饮、小队 Boids、安全移动与目标进入 |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
 | 设计依据 | [袭击方案](../plans/events/raid.md)、[优化方向与调整方案](../architecture/optimization-directions.md)、[怪物 AI 架构](../architecture/mob-ai.md) |
-| 状态 | 已编译；GameTest 共注册 52 个 MobMind 用例（另有原版默认用例，共 53 个全部通过）；新增 6 个用例覆盖小队去共同目标、共享穿村路线、女巫跟随自饮、安全移动/目标进入；Layered 异步路径/快照版本另有 2 个用例，见 [layered-pathfinding.md](layered-pathfinding.md)；Boss 见 [boss.md](boss.md) |
+| 状态 | 已编译；GameTest 共注册 53 个 MobMind 用例（另有原版默认用例，共 54 个全部通过）；新增 6 个用例覆盖小队去共同目标、共享穿村路线、女巫跟随自饮、安全移动/目标进入；Layered 异步路径/快照版本另有 2 个用例，见 [layered-pathfinding.md](layered-pathfinding.md)；Boss 见 [boss.md](boss.md) |
 
 ## 1. 代码边界
 
@@ -86,6 +86,14 @@
 - 安全前缀搜索不再只检查末 8 个节点（上限 128），长距离部分路径在通过落差后不会整段被判不可达；安全前缀请求不再进入指数退避。目标追击在边缘站位不可用时会继续使用可达前向路径，避免远距离或落差后的目标被提前放弃。
 - 袭击路线新增停滞超时：成员连续 60 tick 无导航且未到达时按失败结算并推进路线，防止路线等待卡住。
 - 所有 Raider 的 `WaterAvoidingRandomStrollGoal`（含劫掠兽 priority 5、女巫 priority 2）统一调到 8，避免非成员时随机游走与 priority 5 的原版穿村 Goal 同级竞争；无目标跟随的编队偏置在接近路点时淡出，并在 `horizontalCollision` 时暂停 Boids，减少门框/狭窄地形卡滞。
-- 新增 `safe_movement_long_chase` GameTest，覆盖落差后远距离目标的持续追击；当前 52 个 MobMind 用例（另有原版默认用例，共 53 个）通过。
+- 新增 `safe_movement_long_chase` GameTest，覆盖落差后远距离目标的持续追击；当前 53 个 MobMind 用例（另有原版默认用例，共 54 个）通过。
 - 村外卡滞回退：原版 `PathfindToRaidGoal` 在峡谷/大障碍中移动失败（导航空闲或 40 tick 无位移）时，`RaidSquadService` 会在其 tick 之后临时把该次寻路上限提高到 128 格并补装一条朝袭击中心的可达路径；招募仍由原版 Goal 执行。新增 `raid_outside_village_approach` 用例。
 - 唤魔者往返修复：目标在射程内但小队较远时，支援锚点改为“目标朝小队方向、仍保留在攻击射程内”的点，不再先冲向小队中心再返回射程；唤魔者接近玩家目标时在约 9 格停止，避免与 8 格原版玩家规避在边界往复；无目标跟随的唤魔者在玩家 9 格内暂停共享穿村，避免“规避—回拉”循环。
+
+## 10. 本轮重构加固
+
+- 小队 Boids/编队/侧翼实现拆到 `RaidBoidsService`，`RaidSquadService.applyBoids` 保留为门面；`RaidSquadService` 的台账与共享路线职责不变。
+- `ActivationEngine.nearestPlayerDistanceSq` 按关卡 tick 缓存最近玩家距离，小队成员、角色、Boids、详情层与 Native 管理器复用同一结果。
+- `RaidRoleService` 按成员保留单调递增的 role epoch；成员短暂失去资格再获得时不会从 1 重新开始。
+- `TacticSource` 可一次返回 tactic 与 epoch，卫道士/劫掠兽不再在同一 tick 重复校验角色。
+- 本轮全量 `runGameTestServer`：53 个 MobMind 用例 + 1 个原版默认用例，共 54 个全部通过。

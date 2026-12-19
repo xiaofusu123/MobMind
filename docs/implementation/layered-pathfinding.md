@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 状态 | 已实现可选后端并通过编译；已补齐角色/Tactic epoch、目标漂移、Pre 安装、每 tick 提交预算/观测、同步寻路入口统一和全局区段上限；GameTest 52 个 MobMind 用例（另有原版默认用例，共 53 个）全部通过；Native 仍是默认/降级后端；性能与逐语义对照尚未完成 |
+| 状态 | 已实现可选后端并通过编译；已补齐角色/Tactic epoch、目标漂移、Pre 安装、每 tick 提交预算/观测、同步寻路入口统一和全局区段上限；GameTest 53 个 MobMind 用例（另有原版默认用例，共 54 个）全部通过；Native 仍是默认/降级后端；性能与逐语义对照尚未完成 |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
 | 范围 | `ai/path` 下 Layered/异步地面寻路、快照/版本/缓存、失败分类与回退；不改变目标选择、战斗数值或 `PathNavigation` 跟随 |
 | 相关 | [架构 §7](../architecture/mob-ai.md)、[优化方向 §3.2](../architecture/optimization-directions.md)、[袭击小队与安全移动](raid-squad.md) |
@@ -76,7 +76,7 @@
 
 - `layered_path_async_basic`：22 格目标、1.2 格高墙、僵尸村民；验证首次请求等待、跨 tick 完成、远距粗层走廊 + 细层路径、目标 reached、节点数大于 1。同一用例随后把节点预算降到 256 并请求封闭目标，验证返回 `NODE_BUDGET_EXHAUSTED` 而不是 `SUCCESS`/`UNREACHABLE`；最后发起一次 SafeMovement 请求但不再调用它，验证路径由 Pre 直接安装到 `PathNavigation`。
 - `layered_snapshot_version`：验证区块写入递增版本、旧快照保持不变、新快照不会复用失效区段。
-- 全量 `runGameTestServer`：52 个 MobMind 用例 + 1 个原版默认用例 = 53 个全部通过；其中 8 个优化批次用例包含上述两个新用例。
+- 全量 `runGameTestServer`：53 个 MobMind 用例 + 1 个原版默认用例 = 54 个全部通过；其中 8 个优化批次用例包含上述两个新用例。
 
 ## 8. 文档对照与仍未完成
 
@@ -87,3 +87,12 @@
 3. **非 SafeMovement 安装时序**：`requestNative` 等调用方仍在后续 AI tick 安装；SafeMovement 路径已改为 Pre 安装/消费时二次校验。
 4. **剩余预算/观测**：已有限额与计数，但尚无全局 worker 队列上限、软预算降载和自动性能日志；`LayeredPathMetrics` 目前需代码/测试读取。
 5. **模式/消费者 epoch**：`PathEpoch` 字段已预留，但当前项目没有对应模式/攻击安全覆盖系统；角色与 Tactic epoch 已接入。
+
+## 9. 本轮重构加固
+
+- `ChunkVersions` 在 Layered 关闭、无快照缓存且无结果缓存时直接返回；`PathSnapshotCache` 增加按 chunk 的 section 索引；`LayeredPathService` 的结果缓存不再在方块写入时全表扫描，而是由读取时的区块版本校验失效。
+- `PathSnapshotCache` 仅在 `avoidSun` 为真时构建高度图；读取快照的区块列表不再复制整个数组。
+- Layered 搜索修复走廊回退后 `visited` 未重置、太阳裁剪可能返回 0 节点路径的问题；worker 捕获 `Throwable` 后仍提交失败结果，避免 `inFlight` 名额泄漏。
+- `requestNative` 与 `requestSafe`/`requestForMovement` 使用独立请求流；目标 key 去掉目标方块位置并补传 target UUID，移动目标不再因每格移动取消在途请求。
+- `processCompletions` 把安全分类结果随 `Outcome` 返回，`PathService` 消费时不再重复做反向路径分类。
+- `ActivationEngine.release` 会取消对应实体的 Layered 请求，防止 Brain 释放后旧结果继续安装路径。

@@ -91,9 +91,9 @@
 
 已执行：
 
-- `.\gradlew compileJava --offline`：通过。
-- `.\gradlew build --offline`：通过，产物为 `build/libs/mobmind-1.0.0.jar`；jar 内含 `mods.toml`、Mixin 配置、访问转换器与全部 AI 类。
-- `.\gradlew -I build\local-repo.init.gradle runServer --offline`：开发专用服务器启动成功（`Done (6.966s)!`）；MobMind 1.0.0 加载、事件订阅完成、`run/config/mobmind-server.toml` 生成，日志中没有 Mixin/AT 或 MobMind 异常。该次运行使用本地缓存的 NeoForge 配置与 `DevLaunch` 工件，以避免环境网络抖动。
+- `.\gradlew compileJava`：通过。
+- `.\gradlew build`：通过，产物为 `build/libs/mobmind-1.0.0.jar`；jar 内含 `mods.toml`、Mixin 配置、访问转换器与全部 AI 类。
+- `.\gradlew runServer`：开发专用服务器启动成功（`Done (6.966s)!`）；MobMind 1.0.0 加载、事件订阅完成、`run/config/mobmind-server.toml` 生成，日志中没有 Mixin/AT 或 MobMind 异常。
 - 用户启动客户端进入游戏进行首轮人工测试；目前记录的反馈为恶魂跨高度索敌问题，结论见第 8 节。
 - 本记录最初写入时目录尚未初始化 Git；当前已初始化 Git，后续提交记录以仓库历史为准。
 

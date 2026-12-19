@@ -5,7 +5,7 @@
 | 范围 | 凋灵（D-31）、末影龙（D-30）与 BOSS增强生命上限（D-32） |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
 | 设计依据 | [怪物 AI 架构](../architecture/mob-ai.md)、[凋灵](../plans/boss/wither.md)、[末影龙](../plans/boss/ender-dragon.md) |
-| 状态 | 已实现并编译；`gradlew build` 通过；`runGameTestServer` 注册 52 个 MobMind 用例（另有 1 个原版默认用例），共 53 个全部通过；逐场景人工对照与长时间性能观察待补 |
+| 状态 | 已实现并编译；`gradlew build` 通过；`runGameTestServer` 注册 53 个 MobMind 用例（另有 1 个原版默认用例），共 54 个全部通过；逐场景人工对照与长时间性能观察待补 |
 
 ## 1. 代码边界
 
@@ -71,9 +71,15 @@
 
 ## 6. 验证与缺口
 
-- `gradlew compileJava --offline -I build/local-repo.init.gradle`：通过。
-- `gradlew build --offline -I build/local-repo.init.gradle`：通过。
-- `gradlew runGameTestServer --offline -I build/local-repo.init.gradle`：52 个 MobMind 用例 + 1 个原版默认用例全部通过；新增 `boss_enhancement_and_wither` 与 `dragon_boss_choreography`。
+- `gradlew compileJava`：通过。
+- `gradlew build`：通过。
+- `gradlew runGameTestServer`：53 个 MobMind 用例 + 1 个原版默认用例全部通过；新增 `boss_enhancement_and_wither` 与 `dragon_boss_choreography`。
 - 新增测试覆盖：D-32 游戏规则注册与切换前后凋灵 300→700、末影龙 200→900 及关闭还原；新生成凋灵/末影龙以规则上限满血开始；已存在且受伤的凋灵不补满、满血 Boss 随上限变化补满，关闭时超上限生命被收缩；D-31 侧头分火子集与回退、合击合法窗口/超窗不触发、侧头开火后恢复目标、受击标记消费、真实 `customServerAiStep` 扫描（非亡灵攻击目标、主目标不复用且两侧头分散）、破障取线在有/无窗口时启停；D-30 受击回应优先与一次性、窗口最多 3 发及单目标上限、真实原版 `doServerTick` 开火后保持 STRAFE、B/C/D 轮换（含从 HOLDING 机会进入）、路线飞行目标、禁用中窗口回退；越顶吐息在目标上方 10 格、水平 ≤8 格时生成第一朵云、越过目标后生成第二朵云，并校验两朵云落在目标水平位置、从龙头高度向下落到地面。
 - 仍缺：真实玩家的双人/三人连射视觉与云叠加场景、越顶吐息与掠翼的长时间手工试玩、凋灵三头完整战斗与破块取线的长时间观察、性能基准与逐场景等价对照。测试为控制台/GameTest 层验证，不替代试玩手感验收。
 - 用户复测（2026-12-19）：确认 D-32 开启后新生成的凋灵/末影龙初始满血修复；越顶吐息调整后未再报告打不到地面玩家。更长时间的手工试玩、性能与逐场景等价对照仍待补。
+
+## 7. 本轮重构加固
+
+- `BossEnhancement` 在内存中记录每个 Boss 最近一次应用的规则值；规则值不变时不再每 tick 重写 `MAX_HEALTH` 基点，因此不会覆盖 `/attribute` 或其他模组对基点的直接修改。
+- 规则值变化或新生成时仍按原逻辑写入基点；受损 Boss 不补满、已满血 Boss 随上限变化同步、关闭规则时收缩超上限生命。
+- `boss_enhancement_and_wither` 增加外部基点修改保持断言；当前全量 `runGameTestServer` 为 53 个 MobMind 用例 + 1 个原版默认用例，共 54 个全部通过。

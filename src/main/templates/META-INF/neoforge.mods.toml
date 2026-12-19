@@ -43,7 +43,7 @@ authors="xiaofusu"
 
 # The description text for the mod (multi line!) (#mandatory)
 description='''
-MobMind is a Minecraft mod that improves mob AI with smarter chasing, flanking, retreating, coordinated group tactics, and more efficient pathfinding.
+MobMind improves hostile mob AI with target-preserving combat movement, raid formation support, and optional paths through native or layered pathfinding.
 '''
 
 # The [[mixins]] block allows you to declare your mixin config to FML so that it gets loaded.

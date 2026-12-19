@@ -35,21 +35,26 @@ public final class VindicatorCombatDriver implements MechanicsDriver {
                 new MeleeAttackDriver.TacticSource() {
                     @Override
                     public MeleeAttackDriver.Tactic tactic() {
-                        RaidRoleService.Role role = RaidRoleService.roleOf(VindicatorCombatDriver.this.mob);
-                        if (role == null) {
-                            return MeleeAttackDriver.Tactic.DIRECT;
-                        }
-                        return switch (role.kind()) {
-                            case PRESSURE -> MeleeAttackDriver.Tactic.PRESSURE;
-                            case FLANK -> MeleeAttackDriver.Tactic.FLANK;
-                            default -> MeleeAttackDriver.Tactic.DIRECT;
-                        };
+                        return this.snapshot().tactic();
                     }
 
                     @Override
                     public int epoch() {
+                        return this.snapshot().epoch();
+                    }
+
+                    @Override
+                    public MeleeAttackDriver.TacticSnapshot snapshot() {
                         RaidRoleService.Role role = RaidRoleService.roleOf(VindicatorCombatDriver.this.mob);
-                        return role == null ? 0 : role.epoch();
+                        if (role == null) {
+                            return new MeleeAttackDriver.TacticSnapshot(MeleeAttackDriver.Tactic.DIRECT, 0);
+                        }
+                        MeleeAttackDriver.Tactic tactic = switch (role.kind()) {
+                            case PRESSURE -> MeleeAttackDriver.Tactic.PRESSURE;
+                            case FLANK -> MeleeAttackDriver.Tactic.FLANK;
+                            default -> MeleeAttackDriver.Tactic.DIRECT;
+                        };
+                        return new MeleeAttackDriver.TacticSnapshot(tactic, role.epoch());
                     }
                 });
     }

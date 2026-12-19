@@ -14,8 +14,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.Brain;
@@ -29,17 +27,9 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.animal.camel.Camel;
 import net.minecraft.world.entity.animal.camel.CamelHusk;
-import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.animal.nautilus.ZombieNautilus;
 import net.minecraft.world.entity.monster.Ravager;
-import net.minecraft.world.entity.monster.illager.Evoker;
-import net.minecraft.world.entity.monster.illager.Pillager;
-import net.minecraft.world.entity.monster.illager.Vindicator;
-import net.minecraft.world.entity.monster.skeleton.Parched;
-import net.minecraft.world.entity.monster.skeleton.Skeleton;
 import net.minecraft.world.entity.monster.spider.Spider;
-import net.minecraft.world.entity.monster.zombie.Drowned;
-import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
@@ -66,7 +56,7 @@ public final class CompositeControl {
     }
 
     public static void onMobJoin(ServerLevel level, Mob mob) {
-        if (!isCompositeMountType(mob.getType()) || !mob.isVehicle()) {
+        if (!CompositeClassifier.isCompositeMountType(mob.getType()) || !mob.isVehicle()) {
             return;
         }
 
@@ -74,7 +64,7 @@ public final class CompositeControl {
     }
 
     public static void onMount(ServerLevel level, Mob mob) {
-        if (isCompositeMountType(mob.getType())) {
+        if (CompositeClassifier.isCompositeMountType(mob.getType())) {
             levelState(level).candidates.add(mob);
         }
     }
@@ -142,7 +132,7 @@ public final class CompositeControl {
                     continue;
                 }
 
-                Kind kind = classify(mount);
+                Kind kind = CompositeClassifier.classify(mount);
                 if (kind == null || kind != active.kind) {
                     release(level, active);
                     continue;
@@ -175,7 +165,7 @@ public final class CompositeControl {
                 continue;
             }
 
-            Kind kind = classify(mount);
+            Kind kind = CompositeClassifier.classify(mount);
             if (kind == null) {
                 continue;
             }
@@ -561,185 +551,11 @@ public final class CompositeControl {
         return nextTickCount <= 1 || ((nextTickCount + mob.getId()) & 1) == 0;
     }
 
-    private static @Nullable Kind classify(Mob mount) {
-        if (mount instanceof Chicken chicken && isKindEnabled(Kind.CHICKEN_JOCKEY)) {
-            return classifyChicken(chicken);
-        }
-        if (mount.getType() == EntityType.SPIDER
-                && mount instanceof Spider spider
-                && isKindEnabled(Kind.SPIDER_JOCKEY)) {
-            return classifySpider(spider);
-        }
-        if (mount.getType() == EntityType.RAVAGER
-                && mount instanceof Ravager ravager
-                && isKindEnabled(Kind.RAVAGER_RIDER)) {
-            return classifyRavager(ravager);
-        }
-        if (mount.getType() == EntityType.CAMEL_HUSK
-                && mount instanceof CamelHusk camel
-                && isKindEnabled(Kind.CAMEL_HUSK_CARAVAN)) {
-            return classifyCamelHusk(camel);
-        }
-        if (mount.getType() == EntityType.ZOMBIE_NAUTILUS
-                && mount instanceof ZombieNautilus nautilus
-                && isKindEnabled(Kind.ZOMBIE_NAUTILUS_JOCKEY)) {
-            return classifyZombieNautilus(nautilus);
-        }
-        return null;
-    }
-
-    private static @Nullable Kind classifyChicken(Chicken chicken) {
-        if (!chicken.isChickenJockey()
-                || !hasUsableSpawnReason(chicken)
-                || chicken.getPassengers().size() != 1) {
-            return null;
-        }
-
-        Entity passenger = chicken.getFirstPassenger();
-        if (!(passenger instanceof Zombie zombie)
-                || !zombie.isBaby()
-                || !zombie.isAlive()
-                || zombie.isRemoved()
-                || !hasUsableSpawnReason(zombie)
-                || chicken.getControllingPassenger() != zombie) {
-            return null;
-        }
-
-        return Kind.CHICKEN_JOCKEY;
-    }
-
-    private static @Nullable Kind classifySpider(Spider spider) {
-        if (!hasUsableSpawnReason(spider) || spider.getPassengers().size() != 1) {
-            return null;
-        }
-
-        Entity passenger = spider.getFirstPassenger();
-        if (!(passenger instanceof Skeleton skeleton)
-                || passenger.getType() != EntityType.SKELETON
-                || !skeleton.isAlive()
-                || skeleton.isRemoved()
-                || !hasUsableSpawnReason(skeleton)
-                || spider.getSpawnType() != skeleton.getSpawnType()
-                || spider.getControllingPassenger() != skeleton) {
-            return null;
-        }
-
-        return Kind.SPIDER_JOCKEY;
-    }
-
-    private static @Nullable Kind classifyRavager(Ravager ravager) {
-        if (ravager.getSpawnType() != EntitySpawnReason.EVENT || ravager.getPassengers().size() != 1) {
-            return null;
-        }
-
-        Entity passenger = ravager.getFirstPassenger();
-        if (!(passenger instanceof Mob rider)
-                || !rider.isAlive()
-                || rider.isRemoved()
-                || rider.getSpawnType() != EntitySpawnReason.EVENT
-                || (rider.getType() != EntityType.PILLAGER
-                        && rider.getType() != EntityType.EVOKER
-                        && rider.getType() != EntityType.VINDICATOR)
-                || !(rider instanceof Pillager || rider instanceof Evoker || rider instanceof Vindicator)
-                || ravager.getControllingPassenger() != rider) {
-            return null;
-        }
-
-        return Kind.RAVAGER_RIDER;
-    }
-
-    private static @Nullable Kind classifyCamelHusk(CamelHusk camel) {
-        if (camel.getSpawnType() != EntitySpawnReason.NATURAL) {
-            return null;
-        }
-
-        List<Entity> passengers = camel.getPassengers();
-        if (passengers.isEmpty() || passengers.size() > 2) {
-            return null;
-        }
-
-        if (passengers.size() == 2) {
-            if (!(passengers.get(0) instanceof Husk husk)
-                    || husk.getSpawnType() != EntitySpawnReason.NATURAL
-                    || !(passengers.get(1) instanceof Parched parched)
-                    || parched.getSpawnType() != EntitySpawnReason.NATURAL) {
-                return null;
-            }
-        } else {
-            Entity passenger = passengers.get(0);
-            if (!(passenger instanceof Mob mob)
-                    || mob.getSpawnType() != EntitySpawnReason.NATURAL
-                    || !(passenger instanceof Husk || passenger instanceof Parched)) {
-                return null;
-            }
-        }
-
-        Entity first = camel.getFirstPassenger();
-        if (!(first instanceof Mob firstMob)
-                || !firstMob.isAlive()
-                || firstMob.isRemoved()
-                || camel.getControllingPassenger() != first) {
-            return null;
-        }
-
-        return Kind.CAMEL_HUSK_CARAVAN;
-    }
-
-    private static @Nullable Kind classifyZombieNautilus(ZombieNautilus nautilus) {
-        if (nautilus.getPassengers().size() != 1) {
-            return null;
-        }
-
-        Entity passenger = nautilus.getFirstPassenger();
-        if (!(passenger instanceof Drowned drowned)
-                || passenger.getType() != EntityType.DROWNED
-                || !drowned.isAlive()
-                || drowned.isRemoved()
-                || nautilus.getControllingPassenger() != drowned) {
-            return null;
-        }
-
-        EntitySpawnReason reason = nautilus.getSpawnType();
-        if ((reason != EntitySpawnReason.NATURAL && reason != EntitySpawnReason.STRUCTURE)
-                || drowned.getSpawnType() != reason) {
-            return null;
-        }
-
-        return Kind.ZOMBIE_NAUTILUS_JOCKEY;
-    }
-
-    private static boolean hasUsableSpawnReason(Mob mob) {
-        EntitySpawnReason reason = mob.getSpawnType();
-        return reason != null && reason != EntitySpawnReason.COMMAND;
-    }
-
-    private static boolean isKindEnabled(Kind kind) {
-        if (!MobMindConfig.ENABLE_COMPOSITE_MOBS.getAsBoolean()) {
-            return false;
-        }
-
-        return switch (kind) {
-            case CHICKEN_JOCKEY -> MobMindConfig.ENABLE_CHICKEN_JOCKEY.getAsBoolean();
-            case SPIDER_JOCKEY -> MobMindConfig.ENABLE_SPIDER_JOCKEY.getAsBoolean();
-            case RAVAGER_RIDER -> MobMindConfig.ENABLE_RAVAGER_RIDER.getAsBoolean();
-            case CAMEL_HUSK_CARAVAN -> MobMindConfig.ENABLE_CAMEL_HUSK_CARAVAN.getAsBoolean();
-            case ZOMBIE_NAUTILUS_JOCKEY -> MobMindConfig.ENABLE_ZOMBIE_NAUTILUS_JOCKEY.getAsBoolean();
-        };
-    }
-
-    private static boolean isCompositeMountType(EntityType<?> type) {
-        return type == EntityType.CHICKEN
-                || type == EntityType.SPIDER
-                || type == EntityType.RAVAGER
-                || type == EntityType.CAMEL_HUSK
-                || type == EntityType.ZOMBIE_NAUTILUS;
-    }
-
     private static LevelState levelState(ServerLevel level) {
         return LEVELS.computeIfAbsent(level, ignored -> new LevelState());
     }
 
-    private enum Kind {
+    enum Kind {
         CHICKEN_JOCKEY,
         SPIDER_JOCKEY,
         RAVAGER_RIDER,

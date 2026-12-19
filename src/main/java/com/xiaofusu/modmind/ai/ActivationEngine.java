@@ -137,8 +137,6 @@ public final class ActivationEngine {
             clearInvalidPlayerTarget(mob);
             if (nearestPlayerDistanceSq(level, mob) <= releaseSq) {
                 ordered.add(mob);
-            } else {
-                continue;
             }
         }
 

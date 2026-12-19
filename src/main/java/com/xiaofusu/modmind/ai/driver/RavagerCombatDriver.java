@@ -28,16 +28,23 @@ public final class RavagerCombatDriver implements MechanicsDriver {
                 new MeleeAttackDriver.TacticSource() {
                     @Override
                     public MeleeAttackDriver.Tactic tactic() {
-                        RaidRoleService.Role role = RaidRoleService.roleOf(RavagerCombatDriver.this.mob);
-                        return role != null && role.kind() == RaidRoleKind.PRESSURE
-                                ? MeleeAttackDriver.Tactic.PRESSURE
-                                : MeleeAttackDriver.Tactic.DIRECT;
+                        return this.snapshot().tactic();
                     }
 
                     @Override
                     public int epoch() {
+                        return this.snapshot().epoch();
+                    }
+
+                    @Override
+                    public MeleeAttackDriver.TacticSnapshot snapshot() {
                         RaidRoleService.Role role = RaidRoleService.roleOf(RavagerCombatDriver.this.mob);
-                        return role == null ? 0 : role.epoch();
+                        if (role != null && role.kind() == RaidRoleKind.PRESSURE) {
+                            return new MeleeAttackDriver.TacticSnapshot(
+                                    MeleeAttackDriver.Tactic.PRESSURE,
+                                    role.epoch());
+                        }
+                        return new MeleeAttackDriver.TacticSnapshot(MeleeAttackDriver.Tactic.DIRECT, 0);
                     }
                 });
     }

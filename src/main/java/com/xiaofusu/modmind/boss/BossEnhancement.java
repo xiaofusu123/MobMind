@@ -12,16 +12,7 @@ import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.server.level.ServerLevel;
 
-/**
- * D-32: the optional BOSS health-cap switch.
- *
- * <p>Only the {@code MAX_HEALTH} base value of the two vanilla bosses is
- * touched, plus the initial current health of newly spawned bosses. A fresh
- * boss starts at the configured full health when D-32 is enabled; a boss
- * loaded from disk keeps its saved health. Existing damaged bosses are never
- * healed or rescaled. This switch is independent from the D-30/D-31 AI
- * switches and from every other boss mechanic.</p>
- */
+/** Applies the configured max health to the wither and the ender dragon. */
 public final class BossEnhancement {
     public static final double WITHER_VANILLA_MAX_HEALTH = 300.0D;
     public static final double ENDER_DRAGON_VANILLA_MAX_HEALTH = 200.0D;
@@ -35,20 +26,12 @@ public final class BossEnhancement {
     private record Applied(double desired) {
     }
 
-    /**
-     * Called when an entity enters a level. A boss that was spawned (not
-     * loaded from disk) starts at the configured full health when D-32 is
-     * enabled; a boss loaded from disk keeps its saved current health.
-     */
+    /** Applies the configured max health when a boss enters a level. */
     public static void onMobJoin(Mob mob, boolean loadedFromDisk) {
         ensureApplied(mob, !loadedFromDisk);
     }
 
-    /**
-     * Applies the D-32 base value when needed. Called on entity join and from
-     * both boss tick hooks so a runtime game-rule change reaches already loaded
-     * bosses without any persistent state.
-     */
+    /** Applies the configured max health when the rule value or entity state changes. */
     public static void ensureApplied(Entity entity) {
         ensureApplied(entity, false);
     }

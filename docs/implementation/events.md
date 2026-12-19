@@ -5,7 +5,7 @@
 | 范围 | 袭击、巡逻、试炼刷怪笼与不祥试炼的只读上下文；僵尸攻城与僵尸增援的既有边界 |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
 | 设计依据 | [怪物 AI 架构](../architecture/mob-ai.md)、[袭击](../plans/events/raid.md)、[巡逻](../plans/events/patrol.md)、[试炼刷怪笼](../plans/events/trial-spawner.md)、[僵尸攻城](../plans/events/zombie-siege.md)、[僵尸增援](../plans/events/zombie-reinforcements.md) |
-| 状态 | 已编译、构建；开发专用服务器启动冒烟通过；GameTest 共注册 52 个 MobMind 用例（另有原版默认用例，共 53 个全部通过）；袭击小队/共享穿村/安全移动见 [raid-squad.md](raid-squad.md)，Layered/异步寻路见 [layered-pathfinding.md](layered-pathfinding.md)，Boss 见 [boss.md](boss.md)；游戏内逐事件对照待补 |
+| 状态 | 已编译、构建；开发专用服务器启动冒烟通过；GameTest 共注册 53 个 MobMind 用例（另有原版默认用例，共 54 个全部通过）；袭击小队/共享穿村/安全移动见 [raid-squad.md](raid-squad.md)，Layered/异步寻路见 [layered-pathfinding.md](layered-pathfinding.md)，Boss 见 [boss.md](boss.md)；游戏内逐事件对照待补 |
 
 ## 1. 代码边界
 
@@ -116,10 +116,10 @@
 
 已执行：
 
-- `.\gradlew compileJava --offline -I build/local-repo.init.gradle`：通过。
-- `.\gradlew build --offline -I build/local-repo.init.gradle`：通过，产物 `build/libs/mobmind-1.0.0.jar`。
-- 开发专用服务器启动：最终冒烟 `Done (4.071s)`；日志确认 `mobmind.mixins.json (11)`、`BlockEntityTrialSpawnerMixin` 与 `MobServerAiStepMixin` 的守卫注入被应用，无 Mixin/AT/Provider/MobMind 异常。
-- `runGameTestServer`：52 个 MobMind 用例（另有原版默认用例，共 53 个）通过，覆盖约束数学、巡逻/袭击 Provider epoch 与队长、试炼成员/47 格失效/多刷怪笼归属不明/移除、epoch 递增、Breeze 试炼上下文、原生叠加门控、试炼成员 Brain 激活、Enderman 不支持回退、硬约束速度/位置守卫、五种组合、袭击小队去共同目标/共享穿村、女巫跟随自饮与安全移动/目标进入、Layered 异步路径/快照版本与 Boss 专项。
+- `.\gradlew compileJava`：通过。
+- `.\gradlew build`：通过，产物 `build/libs/mobmind-1.0.0.jar`。
+- 开发专用服务器启动：最终冒烟 `Done (4.071s)`；日志确认 `mobmind.mixins.json (19)`、`BlockEntityTrialSpawnerMixin` 与 `MobServerAiStepMixin` 的守卫注入被应用，无 Mixin/AT/Provider/MobMind 异常。
+- `runGameTestServer`：53 个 MobMind 用例（另有原版默认用例，共 54 个）通过，覆盖约束数学、巡逻/袭击 Provider epoch 与队长、试炼成员/47 格失效/多刷怪笼归属不明/移除、epoch 递增、Breeze 试炼上下文、原生叠加门控、试炼成员 Brain 激活、Enderman 不支持回退、硬约束速度/位置守卫、五种组合、袭击小队去共同目标/共享穿村、女巫跟随自饮与安全移动/目标进入、Layered 异步路径/快照版本与 Boss 专项。
 
 尚未完成：
 
@@ -127,3 +127,9 @@
 - 没有游戏内试炼刷怪笼/旋风人叠加对照，也没有袭击/巡逻 Provider 在各波次、队长继承、袭击结束、关卡卸载和区块卸载下的逐场景人工测试。
 - 已补原生 Brain 只读断言（上下文捕获前后相等、无 GoalSelector 接管、监守者/嘎枝拒绝叠加）；尚无性能基准与逐 Provider 的内存/引用释放压测。
 - 旋风人叠加现已默认开启；仍需完成风弹、长跳、滑行、姿态/音效与试炼成员计数的游戏内原版对照，以确认默认行为手感。
+
+## 9. 本轮重构加固
+
+- `TrialSpawnerContextProvider` 在刷新刷怪笼快照时重建 `UUID → Entry` 索引；`memberContextOf` 与歧义判断不再逐次遍历全部刷怪笼。注册/注销时同步更新索引。
+- `ContextService.enforcePositionConstraints` 对重叠球约束最多迭代投影 8 轮，避免后一个约束把位置重新推出前一个约束。
+- `ContextService` 的 Provider 注册、关卡 tick、实体离开与卸载顺序保持不变；既有试炼 Provider、多笼歧义与 47 格失效用例保持通过。

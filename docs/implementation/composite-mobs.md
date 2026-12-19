@@ -111,14 +111,20 @@
 
 已执行：
 
-- `.\gradlew compileJava --offline -I build/local-repo.init.gradle`：通过。
-- `.\gradlew build --offline -I build/local-repo.init.gradle`：通过，产物 `build/libs/mobmind-1.0.0.jar`。
-- 开发专用服务器启动冒烟：`Done (1.501s)`，`mobmind.mixins.json (10)` 全部准备/应用，新增配置写入并加载，日志无 Mixin、AT、枚举或 MobMind 异常。
+- `.\gradlew compileJava`：通过。
+- `.\gradlew build`：通过，产物 `build/libs/mobmind-1.0.0.jar`。
+- 开发专用服务器启动冒烟：`Done (1.501s)`，`mobmind.mixins.json (19)` 全部准备/应用，新增配置写入并加载，日志无 Mixin、AT、枚举或 MobMind 异常。
 - RCON 生命周期冒烟：在强制加载区块中用 `neoforge:spawn_type` NBT 生成五种组合结构，调试日志确认 `SPIDER_JOCKEY`、`CHICKEN_JOCKEY`、`RAVAGER_RIDER`、`CAMEL_HUSK_CARAVAN`、`ZOMBIE_NAUTILUS_JOCKEY` 全部激活；杀死各自骑手后五种组合全部释放，其中骆驼尸壳商队在尸壳死亡移除后以干枯者为控制乘客重新激活。日志无组合激活/协调失败异常。该测试只验证状态识别与生命周期，不验证攻击/速度/冲刺手感。
-- 劫掠兽骑手移动修复：用户在使用创造模式测试袭击时反馈骑手组合原地不动；定位到坐骑自己的 `RandomStrollGoal`/`PathfindToRaidGoal`/`StrollThroughVillageGoal` 仍被 `hasControllingPassenger()` 阻止，而无战斗目标时骑手移动输出又被吸收。新增 `EntityCompositeMixin` 后，活跃劫掠兽骑手组合的坐骑无目标会随机游走、有目标会追击；`runGameTestServer` 53 个用例全部通过（新增 `composite_ravager_rider_moves`，覆盖无目标游走与目标追击），`gradlew build` 通过。
+- 劫掠兽骑手移动修复：用户在使用创造模式测试袭击时反馈骑手组合原地不动；定位到坐骑自己的 `RandomStrollGoal`/`PathfindToRaidGoal`/`StrollThroughVillageGoal` 仍被 `hasControllingPassenger()` 阻止，而无战斗目标时骑手移动输出又被吸收。新增 `EntityCompositeMixin` 后，活跃劫掠兽骑手组合的坐骑无目标会随机游走、有目标会追击；`runGameTestServer` 54 个用例全部通过（新增 `composite_ravager_rider_moves`，覆盖无目标游走与目标追击），`gradlew build` 通过。
 
 尚未完成：
 
 - 自动化已覆盖：鸡骑士有效速度来源、蜘蛛/劫掠兽骑手的 `absorbsMovement`、骆驼商队激活与双乘客保持、僵尸鹦鹉螺只读骑手目标、`Mob.getNavigation()` 吸收、`Brain.getMemory(ATTACK_TARGET)` 只读视图、`eraseMemory` 保护、冲刺开始/结束的所有权切换、释放后 `ATTACK_TARGET` 实际记忆仍为空、劫掠兽骑手无目标时随机游走与有目标时追击（创造模式下无战斗目标不再站桩）。
 - 逐场景人工对照仍缺：鸡骑士与同条件婴儿僵尸移动手感；蜘蛛近战/扑击与骷髅射击同时工作且亮度清目标保持；劫掠兽骑手装填/施法/近战不停止冲锋；骆驼商队不移除前座时不再自行游走、前座离开后干枯者接管；僵尸鹦鹉螺在骑手有目标时冲刺命中并在冲刺结束后交还移动；所有组合的骑手/坐骑死亡、下车、换维度、区块卸载、配置关闭后无残留。RCON 冒烟已覆盖骑手死亡释放与骆驼前座交接的状态层，但未覆盖移动/攻击手感与配置热关闭。
 - 组合识别读取 `Mob.getSpawnType()`；常规命令生成（`COMMAND`）或缺少可用出生原因的旧存档组合不启用。该判定无法识别所有外部构造：若命令/整合包显式写入与原版一致的 `neoforge:spawn_type`，或对已自然生成的同类型实体再次执行 `/ride`，仍可能被视为原版组合；本次 RCON 冒烟即通过写入 NBT 构造。方案“自定义组合不套用”受原版没有组合来源隐藏标记的限制，不能视为严格的数据包级隔离。
+
+## 本轮重构加固
+
+- `CompositeControl` 候选只在实体加入时已是载具，或收到 `EntityMountEvent` 时登记；不再把所有已加载的鸡、蜘蛛、骆驼尸壳和僵尸鹦鹉螺加入每 tick 扫描。
+- 组合类型识别拆到 `CompositeClassifier`；`CompositeControl` 只保留生命周期、移动所有权与兼容钩子。
+- 组合激活、移动所有权、骑手吸收与原版 Brain 只读替换逻辑保持不变。

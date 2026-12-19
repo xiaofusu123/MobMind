@@ -107,8 +107,8 @@
 
 已执行：
 
-- `./gradlew compileJava --offline -I build/local-repo.init.gradle`：通过。
-- `./gradlew build --offline -I build/local-repo.init.gradle`：通过，产物 `build/libs/mobmind-1.0.0.jar`。
+- `./gradlew compileJava`：通过。
+- `./gradlew build`：通过，产物 `build/libs/mobmind-1.0.0.jar`。
 - 开发专用服务器 `runServer`：启动成功（`Done (1.225s)`），MobMind 加载，配置项 `enableZombie`、`enableSkeleton`、`fullDetailRadius`、`enableZombieBoids`、`boidsMaxNeighbors`、`boidsStrength`、`enableZombieLeaderFollow`、`zombieLeaderFollowStrength` 正常写入，无 Mixin/AT/MobMind 异常。
 - 本目录已初始化 Git 仓库；基线提交之后按实现分批提交。
 
@@ -133,3 +133,10 @@
 | 源码核对 | 创造/旁观玩家不满足 `canBeSeenAsEnemy()`，运行中的 `TargetGoal` 会因此停止并调用 `setTarget(null)`；但目标也可能来自 Brain 快照恢复、`HurtByTargetGoal.alertOthers` 或增援的直接 `setTarget`，在没有运行中 `TargetGoal` 时不会自动清空；此前的 Brain 释放路径本身也不清目标。 |
 | 处理 | `ActivationEngine` 在每 tick 的候选扫描与 Brain 释放路径中检查当前目标，若为创造/旁观玩家则调用 `setTarget(null)`。该清理只移除已失效玩家目标，不选择或传播新目标。 |
 | 验收 | 生存模式吸引僵尸后切换到创造模式，僵尸应释放 Brain 并清除目标；切回生存模式后由原版目标选择器重新决定是否索敌。 |
+
+## 9. 本轮重构加固
+
+- `SpearUseDriver` 现在只在完整 AI tick 推进；原版 `SpearUseGoal` 未覆盖 `requiresUpdateEveryTick`，此前驱动在半 tick 继续递减蓄力/撤离计时，导致约两倍速。
+- `BowAttackDriver` 与 `DrownedTridentDriver` 在目标失效时停止物品使用并清理 aggressive；溺尸三叉戟驱动在没有合法目标时不启动使用物品。
+- `AvoidanceDriver.reissueNavigation` 修正为在规避状态有效且路径存在时恢复导航；苦力怕近战被规避抢占后也会重发规避路径。
+- 新增 `spear_full_tick_gate` GameTest，覆盖半 tick 不推进长矛蓄力。

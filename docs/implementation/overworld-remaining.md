@@ -107,8 +107,8 @@
 
 已执行：
 
-- `.\gradlew compileJava --offline -I build/local-repo.init.gradle`：通过。
-- `.\gradlew build --offline -I build/local-repo.init.gradle`：通过，产物 `build/libs/mobmind-1.0.0.jar`。
+- `.\gradlew compileJava`：通过。
+- `.\gradlew build`：通过，产物 `build/libs/mobmind-1.0.0.jar`。
 - 开发专用服务器启动冒烟：`Done (1.678s)`，新配置项写入并加载，日志无 Mixin/AT/枚举/MobMind 异常；未做游戏内逐实体生成与行为对照。
 
 尚未完成：

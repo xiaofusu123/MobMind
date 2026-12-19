@@ -8,7 +8,7 @@
 | 范围 | 原版 GoalSelector 系敌对生物的控制层、分层决策、寻路服务与群体协同框架 |
 | 文档边界 | 本文只写架构；各怪物/事件的策略、参数与专项测试在 [专项方案](../plans/README.md) |
 
-> **术语**：本文的 **Brain** 指 MobMind 自研的每生物调度器 `TacticalBrain`，不是 Minecraft 原生的 `Brain` 类；Activity、Behavior、Memory 也采用这里的结构语义。原版 `targetSelector` 仍是目标来源，`PathNavigation` 仍是路径执行器，原版 `GoalSelector` 仍是宿主。
+> **术语**：本文的 **Brain** 指 MobMind 自研的每生物调度器（目标设计中称 `TacticalBrain`），不是 Minecraft 原生的 `Brain` 类；当前实现由 `BrainAgent` 驱动 `MechanicsDriver` 与移动叠加层承担。Activity、Behavior、Memory 是目标结构语义。原版 `targetSelector` 仍是目标来源，`PathNavigation` 仍是路径执行器，原版 `GoalSelector` 仍是宿主。
 
 ## 0. 结论摘要
 
@@ -39,7 +39,7 @@ MobMind 是**原版风格的怪物 AI 增强模组**：原版的目标选择、�
 - 基线版本：Minecraft 1.21.11、NeoForge 21.11.48、Java 21。
 - 行为判断以 1.21.11 命名源码为准，不以其他游戏版本或旧模组经验覆盖。
 - 原版 `GoalSelector` 系敌对生物是当前范围；原生 `Brain` 系生物不适用于本架构。
-- 当前仓库已有 GoalSelector 与原生 Brain 适配器的多批实现、独立的骑乘组合控制层、袭击/巡逻/试炼刷怪笼只读事件上下文、袭击小队共享穿村/支援跟随/战斗角色、小队 Boids、安全移动、可选的 Layered/异步寻路、默认开启的 Boss 原版构件编排与默认关闭的 BOSS增强世界游戏规则；GameTest 已注册 52 个 MobMind 用例（另有原版默认用例，共 53 个全部通过），覆盖事件/约束/原生叠加/激活/组合、通用接管基座、逐档案机制、PathService 退避、小队路线/角色/女巫跟随自饮、安全移动、Layered 异步/快照版本与 Boss 专项，性能与逐语义对照仍未建立。实际落地范围以 [README](../README.md)、[实现记录](../implementation/) 与交接文档为准；优化方向、参数基线与后续阶段见[优化方向与调整方案](optimization-directions.md)。以下内容是设计约束与架构基线，不代表每个预留组件都已实现。
+- 当前仓库已有 GoalSelector 与原生 Brain 适配器的多批实现、独立的骑乘组合控制层、袭击/巡逻/试炼刷怪笼只读事件上下文、袭击小队共享穿村/支援跟随/战斗角色、小队 Boids、安全移动、可选的 Layered/异步寻路、默认开启的 Boss 原版构件编排与默认关闭的 BOSS增强世界游戏规则；GameTest 已注册 53 个 MobMind 用例（另有原版默认用例，共 54 个全部通过），覆盖事件/约束/原生叠加/激活/组合、通用接管基座、逐档案机制、PathService 退避、小队路线/角色/女巫跟随自饮、安全移动、Layered 异步/快照版本与 Boss 专项，性能与逐语义对照仍未建立。实际落地范围以 [README](../README.md) 与 [实现记录](../implementation/) 为准；当前实际调用链为 `ActivationEngine → BrainHostGoal → BrainAgent → MechanicsDriver/MovementOverlay`，`ControlBus`、`TacticSelect`、`Activity`、`Retreat` 等仍是目标设计。优化方向、参数基线与后续阶段见[优化方向与调整方案](optimization-directions.md)。
 
 ## 2. 1.21.11 源码确认的架构事实
 
@@ -326,6 +326,8 @@ flowchart TB
 - 窄访问器/窄 hook 用于：读写 `GoalSelector` 的禁用 Flag 快照、替换 `moveControl`、区块写入时的版本计数、读取原版没有公开 getter 的少量只读状态。任何 hook 都不得承载战斗决策逻辑。
 
 ## 6. Brain 结构
+
+> 本节描述目标结构，当前源码中尚未实现独立的 `TacticalBrain`/`ControlBus`/Activity 层；已实现部分由 `BrainAgent` 按顺序驱动 `MechanicsDriver`，并在 `MoveControl` 输出后应用 `MovementOverlay`。
 
 ```text
 TacticalBrain（MobMind 唯一行为根）
@@ -663,8 +665,8 @@ Brain 接管后，原版攻击/门/远程武器/移动任务等 Goal 可能被�
 
 | 层级 | 到最近玩家的范围 | 内容 |
 | --- | --- | --- |
-| 完整 | ≤ 16 格 | 全部 Brain 功能、团队/角色、异步自定义路径、Boids |
-| 降级 | 16–32 格 | Brain 的 Core/Chase/Wander/Retreat；不组队、不全量 Boids；寻路使用原版后端/同步请求 |
+| 完整 | ≤ 16 格 | Brain 接管、Boids、首领随行、袭击小队/角色 |
+| 降级 | 16–32 格 | Brain 接管与 MechanicsDriver 继续运行；不进入 Boids、首领随行、袭击小队/角色 |
 | 释放 | > 32 格（滞回） | 移除宿主、恢复 Flag/MoveControl，回到完整原版；保留原版目标选择 |
 
 - 每关卡活跃接管上限初始为 64；优先离玩家更近的候选，带滞回和接管/释放滞回。

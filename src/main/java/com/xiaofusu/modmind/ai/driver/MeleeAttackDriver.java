@@ -32,6 +32,13 @@ public final class MeleeAttackDriver implements MechanicsDriver {
         default int epoch() {
             return 0;
         }
+
+        default TacticSnapshot snapshot() {
+            return new TacticSnapshot(this.tactic(), this.epoch());
+        }
+    }
+
+    public record TacticSnapshot(Tactic tactic, int epoch) {
     }
 
     private static final TacticSource DIRECT_TACTIC = () -> Tactic.DIRECT;
@@ -125,8 +132,9 @@ public final class MeleeAttackDriver implements MechanicsDriver {
             this.ticksUntilNextAttack = Math.max(this.ticksUntilNextAttack, this.attackInterval);
         }
 
-        Tactic tactic = this.tacticSource.tactic();
-        int tacticEpoch = this.tacticSource.epoch();
+        TacticSnapshot snapshot = this.tacticSource.snapshot();
+        Tactic tactic = snapshot.tactic();
+        int tacticEpoch = snapshot.epoch();
         if (tactic != this.lastTactic || tacticEpoch != this.lastTacticEpoch) {
             this.lastTactic = tactic;
             this.lastTacticEpoch = tacticEpoch;
