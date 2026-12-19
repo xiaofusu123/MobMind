@@ -86,7 +86,7 @@ public final class LayeredPathService {
     private static final long MAX_QUEUE_TICKS = 20L;
     private static final int RESULT_CACHE_TTL_TICKS = 600;
     private static final Map<ServerLevel, LevelState> LEVELS = new WeakHashMap<>();
-    private static final ResultCache CACHE = new ResultCache();
+    private static final LayeredResultCache CACHE = new LayeredResultCache();
     private static volatile ExecutorService executor;
     private static volatile String parsedTypesRaw = "";
     private static volatile java.util.Set<String> parsedTypes = java.util.Set.of();
@@ -333,7 +333,7 @@ public final class LayeredPathService {
                 constraintSignature,
                 contextSignature,
                 epoch);
-        Outcome cached = CACHE.lookup(level, cacheKey, now, level.getGameTime());
+        Outcome cached = CACHE.lookup(level, cacheKey, level.getGameTime());
         if (cached != null) {
             LayeredPathMetrics.cacheHit();
             applyBackoff(state, cached.status(), now);
@@ -387,6 +387,19 @@ public final class LayeredPathService {
         }
 
         CACHE.invalidateLevel(level.dimension());
+    }
+
+    public static void onServerStopping() {
+        synchronized (LEVELS) {
+            LEVELS.clear();
+        }
+        CACHE.clear();
+        synchronized (LayeredPathService.class) {
+            if (executor != null) {
+                executor.shutdownNow();
+                executor = null;
+            }
+        }
     }
 
     public static void onMobLeave(Mob mob) {
@@ -775,7 +788,6 @@ public final class LayeredPathService {
                         pending.contextSignature,
                         pending.spec.epoch);
                 CACHE.store(
-                        level,
                         cacheKey,
                         outcome.status(),
                         outcome.path(),
@@ -1056,7 +1068,7 @@ public final class LayeredPathService {
         }
     }
 
-    private record CacheKey(
+    record CacheKey(
             ResourceKey<Level> dimension,
             BlockPos start,
             BlockPos target,
@@ -1068,103 +1080,4 @@ public final class LayeredPathService {
             PathEpoch epoch) {
     }
 
-    private static final class ResultCache {
-        private final LinkedHashMap<CacheKey, CacheEntry> entries =
-                new LinkedHashMap<>(64, 0.75F, true);
-
-        private synchronized @Nullable Outcome lookup(
-                ServerLevel level,
-                CacheKey key,
-                long now,
-                long gameTime) {
-            CacheEntry entry = this.entries.get(key);
-            if (entry == null) {
-                return null;
-            }
-
-            if (gameTime - entry.createdAtGameTime > RESULT_CACHE_TTL_TICKS
-                    || !ChunkVersions.matches(level, entry.versions)) {
-                this.entries.remove(key);
-                return null;
-            }
-
-            return new Outcome(
-                    entry.status,
-                    copyPath(entry.path),
-                    entry.reached,
-                    entry.visitedNodes,
-                    false);
-        }
-
-        private synchronized void store(
-                ServerLevel level,
-                CacheKey key,
-                PathService.Status status,
-                @Nullable Path path,
-                boolean reached,
-                int visitedNodes,
-                Map<Long, Long> versions,
-                long gameTime) {
-            if (status != PathService.Status.SUCCESS && status != PathService.Status.UNREACHABLE) {
-                return;
-            }
-
-            this.entries.put(
-                    key,
-                    new CacheEntry(
-                            key.dimension,
-                            status,
-                            copyPath(path),
-                            reached,
-                            visitedNodes,
-                            Map.copyOf(versions),
-                            gameTime));
-            int max = MobMindConfig.LAYERED_RESULT_CACHE_SIZE.getAsInt();
-            while (this.entries.size() > max) {
-                Iterator<CacheKey> iterator = this.entries.keySet().iterator();
-                if (!iterator.hasNext()) {
-                    return;
-                }
-
-                iterator.next();
-                iterator.remove();
-            }
-        }
-
-        private synchronized void invalidateLevel(ResourceKey<Level> dimension) {
-            this.entries.entrySet().removeIf(entry -> entry.getValue().dimension.equals(dimension));
-        }
-
-        private synchronized boolean isEmpty() {
-            return this.entries.isEmpty();
-        }
-    }
-
-    private record CacheEntry(
-            ResourceKey<Level> dimension,
-            PathService.Status status,
-            @Nullable Path path,
-            boolean reached,
-            int visitedNodes,
-            Map<Long, Long> versions,
-            long createdAtGameTime) {
-    }
-
-    private static @Nullable Path copyPath(@Nullable Path path) {
-        if (path == null) {
-            return null;
-        }
-
-        List<Node> nodes = new ArrayList<>(path.getNodeCount());
-        for (int index = 0; index < path.getNodeCount(); index++) {
-            Node node = path.getNode(index);
-            Node copy = new Node(node.x, node.y, node.z);
-            copy.type = node.type;
-            copy.costMalus = node.costMalus;
-            copy.walkedDistance = node.walkedDistance;
-            nodes.add(copy);
-        }
-
-        return new Path(nodes, path.getTarget(), path.canReach());
-    }
 }

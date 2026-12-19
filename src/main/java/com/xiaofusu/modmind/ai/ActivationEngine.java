@@ -221,6 +221,7 @@ public final class ActivationEngine {
             agent.host = host;
             mob.goalSelector.addGoal(0, host);
             state.agents.put(mob, agent);
+            state.activeSnapshotDirty = true;
             agent.installMoveControlOverlay();
             enforceFlags(mob);
             MobMind.LOGGER.debug(
@@ -253,6 +254,7 @@ public final class ActivationEngine {
 
         agent.active = false;
         state.agents.remove(agent.mob);
+        state.activeSnapshotDirty = true;
         Mob mob = agent.mob;
         clearInvalidPlayerTarget(mob);
 
@@ -380,7 +382,11 @@ public final class ActivationEngine {
             return List.of();
         }
 
-        return List.copyOf(state.agents.keySet());
+        if (state.activeSnapshotDirty) {
+            state.activeSnapshot = List.copyOf(state.agents.keySet());
+            state.activeSnapshotDirty = false;
+        }
+        return state.activeSnapshot;
     }
 
     /**
@@ -447,5 +453,7 @@ public final class ActivationEngine {
         final Map<Mob, BrainAgent> agents = new IdentityHashMap<>();
         final Map<Mob, Double> nearestPlayerDistances = new IdentityHashMap<>();
         long distanceGameTime = Long.MIN_VALUE;
+        List<Mob> activeSnapshot = List.of();
+        boolean activeSnapshotDirty = true;
     }
 }

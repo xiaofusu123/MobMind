@@ -101,6 +101,12 @@ public final class ChunkVersions {
         LayeredPathService.onLevelUnload(level);
     }
 
+    public static void onServerStopping() {
+        synchronized (LEVELS) {
+            LEVELS.clear();
+        }
+    }
+
     private static LevelState state(ServerLevel level) {
         return LEVELS.computeIfAbsent(level, ignored -> new LevelState());
     }

@@ -24,6 +24,7 @@ import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 @EventBusSubscriber(modid = MobMind.MODID)
@@ -100,5 +101,11 @@ public final class MobMindEvents {
         if (event.getLevel() instanceof ServerLevel level) {
             ChunkVersions.onChunkUnload(level, event.getChunk().getPos());
         }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopping(ServerStoppingEvent event) {
+        ChunkVersions.onServerStopping();
+        LayeredPathService.onServerStopping();
     }
 }

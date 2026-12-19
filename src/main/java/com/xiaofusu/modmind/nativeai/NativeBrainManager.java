@@ -118,15 +118,17 @@ public final class NativeBrainManager {
                 state.agents.put(mob, agent);
             }
 
-            try {
-                agent.context = profile.read(mob);
-            } catch (RuntimeException exception) {
-                state.agents.remove(mob);
-                MobMind.LOGGER.error(
-                        "MobMind native context read failed for {} ({}); reverting to vanilla Brain",
-                        mob.getType(),
-                        mob.getId(),
-                        exception);
+            if (agent.context == null) {
+                try {
+                    agent.context = profile.read(mob);
+                } catch (RuntimeException exception) {
+                    state.agents.remove(mob);
+                    MobMind.LOGGER.error(
+                            "MobMind native context read failed for {} ({}); reverting to vanilla Brain",
+                            mob.getType(),
+                            mob.getId(),
+                            exception);
+                }
             }
         }
     }

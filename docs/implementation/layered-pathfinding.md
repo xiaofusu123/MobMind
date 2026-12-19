@@ -96,3 +96,4 @@
 - `requestNative` 与 `requestSafe`/`requestForMovement` 使用独立请求流；目标 key 去掉目标方块位置并补传 target UUID，移动目标不再因每格移动取消在途请求。
 - `processCompletions` 把安全分类结果随 `Outcome` 返回，`PathService` 消费时不再重复做反向路径分类。
 - `ActivationEngine.release` 会取消对应实体的 Layered 请求，防止 Brain 释放后旧结果继续安装路径。
+- 结果缓存拆为 `LayeredResultCache`；服务端停止时清理关卡状态、结果缓存并关闭 worker 池，下一次服务端启动可重新创建。
