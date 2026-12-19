@@ -10,6 +10,7 @@ import java.util.Set;
 
 import com.xiaofusu.modmind.MobMind;
 import com.xiaofusu.modmind.MobMindConfig;
+import com.xiaofusu.modmind.ai.ActivationEngine;
 import com.xiaofusu.modmind.ai.context.ContextConstraint;
 import com.xiaofusu.modmind.ai.context.ContextService;
 
@@ -78,14 +79,14 @@ public final class NativeBrainManager {
             Mob mob = agent.mob;
             if (mob.isRemoved()
                     || mob.level() != level
-                    || nearestPlayerDistanceSq(level, mob) > releaseSq) {
+                    || ActivationEngine.nearestPlayerDistanceSq(level, mob) > releaseSq) {
                 state.agents.remove(mob);
             }
         }
 
         List<Mob> ordered = new ArrayList<>(state.candidates);
         ordered.sort(Comparator
-                .comparingDouble((Mob mob) -> nearestPlayerDistanceSq(level, mob))
+                .comparingDouble((Mob mob) -> ActivationEngine.nearestPlayerDistanceSq(level, mob))
                 .thenComparingInt(Entity::getId));
 
         int cap = MobMindConfig.MAX_ACTIVE_AGENTS_PER_LEVEL.getAsInt();
@@ -96,7 +97,7 @@ public final class NativeBrainManager {
                 continue;
             }
 
-            if (nearestPlayerDistanceSq(level, mob) > radiusSq) {
+            if (ActivationEngine.nearestPlayerDistanceSq(level, mob) > radiusSq) {
                 state.agents.remove(mob);
                 continue;
             }
@@ -307,19 +308,6 @@ public final class NativeBrainManager {
         }
 
         return true;
-    }
-
-    private static double nearestPlayerDistanceSq(ServerLevel level, Mob mob) {
-        double nearest = Double.MAX_VALUE;
-        for (var player : level.players()) {
-            if (player.isSpectator()) {
-                continue;
-            }
-
-            nearest = Math.min(nearest, player.distanceToSqr(mob));
-        }
-
-        return nearest;
     }
 
     private static LevelState levelState(ServerLevel level) {

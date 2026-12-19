@@ -107,7 +107,7 @@ public final class AvoidanceDriver {
      */
     public void reissueNavigation() {
         if (this.active && this.path != null && this.toAvoid != null
-                && !this.mob.getNavigation().isDone()) {
+                && this.toAvoid.isAlive()) {
             this.mob.getNavigation().moveTo(this.path, this.currentTarget().walkSpeed());
         }
     }

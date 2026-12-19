@@ -73,6 +73,10 @@ public final class SpearUseDriver implements MechanicsDriver {
 
     @Override
     public void tick() {
+        if (!AiTickClock.isFullAiTick(this.mob)) {
+            return;
+        }
+
         LivingEntity target = this.mob.getTarget();
         if (target == null || !target.isAlive() || !this.ableToAttack()) {
             this.mob.setAggressive(false);

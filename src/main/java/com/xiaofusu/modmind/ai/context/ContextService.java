@@ -204,17 +204,25 @@ public final class ContextService {
             return;
         }
 
-        for (ContextConstraint constraint : constraints) {
-            if (constraint.allows(position)) {
-                continue;
+        for (int iteration = 0; iteration < 8; iteration++) {
+            boolean changed = false;
+            for (ContextConstraint constraint : constraints) {
+                if (constraint.allows(position)) {
+                    continue;
+                }
+
+                Vec3 offset = position.subtract(constraint.center());
+                double length = offset.length();
+                if (length < 1.0E-6D || constraint.radius() <= 0.0D) {
+                    position = constraint.center();
+                } else {
+                    position = constraint.center().add(offset.scale(constraint.radius() / length));
+                }
+                changed = true;
             }
 
-            Vec3 offset = position.subtract(constraint.center());
-            double length = offset.length();
-            if (length < 1.0E-6D || constraint.radius() <= 0.0D) {
-                position = constraint.center();
-            } else {
-                position = constraint.center().add(offset.scale(constraint.radius() / length));
+            if (!changed) {
+                break;
             }
         }
 

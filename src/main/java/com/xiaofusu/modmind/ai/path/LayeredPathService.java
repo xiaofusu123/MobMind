@@ -31,7 +31,6 @@ import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
@@ -52,12 +51,27 @@ public final class LayeredPathService {
         TARGET
     }
 
+    private enum RequestStream {
+        SAFE,
+        NATIVE
+    }
+
     public record Outcome(
             PathService.Status status,
             @Nullable Path path,
             boolean reachedTarget,
             int visitedNodes,
-            boolean cacheHit) {
+            boolean cacheHit,
+            PathService.@Nullable SafeProbe safeProbe) {
+        public Outcome(
+                PathService.Status status,
+                @Nullable Path path,
+                boolean reachedTarget,
+                int visitedNodes,
+                boolean cacheHit) {
+            this(status, path, reachedTarget, visitedNodes, cacheHit, null);
+        }
+
         public boolean success() {
             return this.status == PathService.Status.SUCCESS && this.path != null;
         }
@@ -115,6 +129,10 @@ public final class LayeredPathService {
                 || parsedTypes.contains(EntityType.getKey(mob.getType()).toString());
     }
 
+    public static boolean hasCachedResults() {
+        return !CACHE.isEmpty();
+    }
+
     /**
      * Main-thread request entry. Returns null while the request is queued or
      * running; a non-null outcome is ready for the caller to classify/install.
@@ -162,6 +180,32 @@ public final class LayeredPathService {
                 key,
                 epoch,
                 targetId,
+                RequestStream.SAFE,
+                false,
+                1.0D,
+                null);
+    }
+
+    public static @Nullable Outcome requestNative(
+            Mob mob,
+            double x,
+            double y,
+            double z,
+            int tolerance,
+            Purpose purpose,
+            @Nullable Object key,
+            @Nullable UUID targetId) {
+        return requestInternal(
+                mob,
+                x,
+                y,
+                z,
+                tolerance,
+                purpose,
+                key,
+                PathEpoch.NONE,
+                targetId,
+                RequestStream.NATIVE,
                 false,
                 1.0D,
                 null);
@@ -189,6 +233,7 @@ public final class LayeredPathService {
                 key,
                 epoch,
                 targetId,
+                RequestStream.SAFE,
                 true,
                 speed,
                 targetPolicy);
@@ -204,6 +249,7 @@ public final class LayeredPathService {
             @Nullable Object key,
             PathEpoch epoch,
             @Nullable UUID targetId,
+            RequestStream stream,
             boolean installViaSafeMovement,
             double speed,
             SafeMovement.@Nullable TargetPolicy targetPolicy) {
@@ -215,7 +261,7 @@ public final class LayeredPathService {
         ServerLevel level = (ServerLevel)mob.level();
         LayeredPathMetrics.request();
         LevelState levelState = levelState(level);
-        AgentState state = levelState.agents.computeIfAbsent(mob, ignored -> new AgentState());
+        AgentState state = levelState.agent(mob, stream);
         long now = level.getGameTime();
         if (!Objects.equals(state.key, key) || !Objects.equals(state.epoch, epoch)) {
             boolean preInstalled = state.preInstalled;
@@ -303,6 +349,7 @@ public final class LayeredPathService {
                 key,
                 epoch,
                 targetId,
+                stream,
                 installViaSafeMovement,
                 speed,
                 targetPolicy);
@@ -330,7 +377,10 @@ public final class LayeredPathService {
         }
 
         if (state != null) {
-            for (AgentState agent : state.agents.values()) {
+            for (AgentState agent : state.safeAgents.values()) {
+                cancelState(state, agent);
+            }
+            for (AgentState agent : state.nativeAgents.values()) {
                 cancelState(state, agent);
             }
             state.queue.clear();
@@ -339,19 +389,17 @@ public final class LayeredPathService {
         CACHE.invalidateLevel(level.dimension());
     }
 
-    public static void onChunkChanged(ServerLevel level, ChunkPos pos) {
-        CACHE.invalidateChunk(level.dimension(), pos);
-    }
-
     public static void onMobLeave(Mob mob) {
         ServerLevel level = mob.level() instanceof ServerLevel serverLevel ? serverLevel : null;
         if (level == null) {
             return;
         }
 
-        LevelState state = levelState(level);
-        AgentState agent = state.agents.remove(mob);
-        if (agent != null) {
+        LevelState state = levelStateOrNull(level);
+        if (state == null) {
+            return;
+        }
+        for (AgentState agent : state.remove(mob)) {
             cancelState(state, agent);
         }
     }
@@ -366,8 +414,7 @@ public final class LayeredPathService {
             return;
         }
 
-        AgentState agent = state.agents.get(mob);
-        if (agent != null) {
+        for (AgentState agent : state.find(mob)) {
             cancelState(state, agent);
         }
     }
@@ -382,14 +429,18 @@ public final class LayeredPathService {
             return false;
         }
 
-        AgentState agent = state.agents.get(mob);
-        return agent != null && (agent.phase == Phase.QUEUED || agent.phase == Phase.RUNNING);
+        for (AgentState agent : state.find(mob)) {
+            if (agent.phase == Phase.QUEUED || agent.phase == Phase.RUNNING) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void dispatch(ServerLevel level, LevelState state, long now) {
         if (!MobMindConfig.ENABLE_LAYERED_PATHFINDING.getAsBoolean()) {
             state.queue.clear();
-            for (AgentState agent : state.agents.values()) {
+            for (AgentState agent : state.allAgents()) {
                 if (agent.pending != null) {
                     cancelState(state, agent);
                 }
@@ -409,7 +460,7 @@ public final class LayeredPathService {
         while (iterator.hasNext()) {
             PendingRequest pending = iterator.next();
             iterator.remove();
-            AgentState agent = state.agents.get(pending.mob);
+            AgentState agent = state.find(pending.mob, pending.spec.stream());
             if (agent == null
                     || agent.pending != pending
                     || agent.requestId != pending.id
@@ -461,7 +512,8 @@ public final class LayeredPathService {
                     level,
                     BlockPos.containing(pending.mob.getX(), pending.mob.getY(), pending.mob.getZ()),
                     radius,
-                    MobMindConfig.LAYERED_VERTICAL_RADIUS.getAsInt());
+                    MobMindConfig.LAYERED_VERTICAL_RADIUS.getAsInt(),
+                    capabilities.avoidSun());
             LayeredPathMetrics.snapshot(System.nanoTime() - snapshotStart);
             if (snapshot == null) {
                 completeInternal(level, state, agent, pending, new Outcome(
@@ -535,8 +587,8 @@ public final class LayeredPathService {
                                 maxVisited,
                                 deadline,
                                 running.constraints);
-                    } catch (RuntimeException exception) {
-                        MobMind.LOGGER.error("Layered path worker failed", exception);
+                    } catch (Throwable throwable) {
+                        MobMind.LOGGER.error("Layered path worker failed", throwable);
                         outcome = new LayeredPathfinder.Outcome(
                                 PathService.Status.UNSUPPORTED,
                                 null,
@@ -628,7 +680,7 @@ public final class LayeredPathService {
             state.inFlight = Math.max(0, state.inFlight - 1);
             LayeredPathMetrics.completion(completion.workerNanos, completion.outcome.status());
             PendingRequest pending = completion.pending;
-            AgentState agent = state.agents.get(pending.mob);
+            AgentState agent = state.find(pending.mob, pending.spec.stream());
             if (agent == null
                     || agent.pending != pending
                     || agent.requestId != pending.id
@@ -667,6 +719,13 @@ public final class LayeredPathService {
                         pending.mob,
                         outcome.path(),
                         pending.spec.tolerance);
+                agent.ready = new Outcome(
+                        outcome.status(),
+                        outcome.path(),
+                        outcome.reached(),
+                        outcome.visited(),
+                        false,
+                        probe);
                 PathService.SafeResult safe = new PathService.SafeResult(
                         outcome.status(),
                         probe.path(),
@@ -884,6 +943,7 @@ public final class LayeredPathService {
             @Nullable Object key,
             PathEpoch epoch,
             @Nullable UUID targetId,
+            RequestStream stream,
             boolean installViaSafeMovement,
             double speed,
             SafeMovement.@Nullable TargetPolicy targetPolicy) {
@@ -952,10 +1012,48 @@ public final class LayeredPathService {
     }
 
     private static final class LevelState {
-        private final Map<Mob, AgentState> agents = new WeakHashMap<>();
+        private final Map<Mob, AgentState> safeAgents = new WeakHashMap<>();
+        private final Map<Mob, AgentState> nativeAgents = new WeakHashMap<>();
         private final ArrayList<PendingRequest> queue = new ArrayList<>();
         private final ConcurrentLinkedQueue<Completion> completions = new ConcurrentLinkedQueue<>();
         private int inFlight;
+
+        private Map<Mob, AgentState> agents(RequestStream stream) {
+            return stream == RequestStream.NATIVE ? this.nativeAgents : this.safeAgents;
+        }
+
+        AgentState agent(Mob mob, RequestStream stream) {
+            return this.agents(stream).computeIfAbsent(mob, ignored -> new AgentState());
+        }
+
+        @Nullable AgentState find(Mob mob, RequestStream stream) {
+            return this.agents(stream).get(mob);
+        }
+
+        List<AgentState> find(Mob mob) {
+            AgentState safe = this.safeAgents.get(mob);
+            AgentState nativeAgent = this.nativeAgents.get(mob);
+            if (safe == null) {
+                return nativeAgent == null ? List.of() : List.of(nativeAgent);
+            }
+            return nativeAgent == null ? List.of(safe) : List.of(safe, nativeAgent);
+        }
+
+        List<AgentState> remove(Mob mob) {
+            AgentState safe = this.safeAgents.remove(mob);
+            AgentState nativeAgent = this.nativeAgents.remove(mob);
+            if (safe == null) {
+                return nativeAgent == null ? List.of() : List.of(nativeAgent);
+            }
+            return nativeAgent == null ? List.of(safe) : List.of(safe, nativeAgent);
+        }
+
+        List<AgentState> allAgents() {
+            List<AgentState> agents = new ArrayList<>(this.safeAgents.size() + this.nativeAgents.size());
+            agents.addAll(this.safeAgents.values());
+            agents.addAll(this.nativeAgents.values());
+            return agents;
+        }
     }
 
     private record CacheKey(
@@ -1033,17 +1131,12 @@ public final class LayeredPathService {
             }
         }
 
-        private synchronized void invalidateChunk(ResourceKey<Level> dimension, ChunkPos pos) {
-            long chunkKey = pos.toLong();
-            this.entries.entrySet().removeIf(entry -> {
-                CacheEntry cacheEntry = entry.getValue();
-                return cacheEntry.dimension.equals(dimension)
-                        && cacheEntry.versions.containsKey(chunkKey);
-            });
-        }
-
         private synchronized void invalidateLevel(ResourceKey<Level> dimension) {
             this.entries.entrySet().removeIf(entry -> entry.getValue().dimension.equals(dimension));
+        }
+
+        private synchronized boolean isEmpty() {
+            return this.entries.isEmpty();
         }
     }
 

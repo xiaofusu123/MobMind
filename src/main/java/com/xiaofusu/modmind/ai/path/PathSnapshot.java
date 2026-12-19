@@ -168,6 +168,10 @@ public final class PathSnapshot implements BlockGetter {
         return this.chunkPositions.clone();
     }
 
+    long[] chunkPositionsRaw() {
+        return this.chunkPositions;
+    }
+
     public int minChunkX() {
         return this.minChunkX;
     }

@@ -6,6 +6,8 @@ import com.xiaofusu.modmind.ai.context.ContextService;
 import com.xiaofusu.modmind.ai.goal.WitchTargeting;
 import com.xiaofusu.modmind.ai.path.ChunkVersions;
 import com.xiaofusu.modmind.ai.path.LayeredPathService;
+import com.xiaofusu.modmind.ai.path.PathService;
+import com.xiaofusu.modmind.ai.path.SafeMovement;
 import com.xiaofusu.modmind.ai.raid.RaidSquadService;
 import com.xiaofusu.modmind.ai.role.RaidRoleService;
 import com.xiaofusu.modmind.boss.BossEnhancement;
@@ -19,6 +21,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
@@ -43,6 +46,16 @@ public final class MobMindEvents {
     }
 
     @SubscribeEvent
+    public static void onEntityMount(EntityMountEvent event) {
+        if (event.isMounting()
+                && event.getLevel() instanceof ServerLevel level
+                && event.getEntityBeingMounted() instanceof Mob mount
+                && mount.level() == level) {
+            CompositeControl.onMount(level, mount);
+        }
+    }
+
+    @SubscribeEvent
     public static void onEntityLeave(EntityLeaveLevelEvent event) {
         if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof Mob mob) {
             ActivationEngine.onMobLeave(level, mob);
@@ -51,6 +64,8 @@ public final class MobMindEvents {
             NativeBrainManager.onMobLeave(level, mob);
             RaidSquadService.onEntityLeave(level, mob);
             LayeredPathService.onMobLeave(mob);
+            PathService.onMobLeave(mob);
+            SafeMovement.onMobLeave(mob);
         }
     }
 

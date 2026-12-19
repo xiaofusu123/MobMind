@@ -82,6 +82,11 @@ public final class PathService {
     private PathService() {
     }
 
+    public static void onMobLeave(Mob mob) {
+        STATES.remove(mob);
+        SAFE_STATES.remove(mob);
+    }
+
     public static boolean ready(Mob mob, @Nullable UUID targetId) {
         RequestState state = STATES.get(mob);
         if (state == null || !Objects.equals(targetId, state.expectedTargetId)) {
@@ -107,13 +112,14 @@ public final class PathService {
         }
 
         if (LayeredPathService.eligible(mob)) {
-            LayeredPathService.Outcome layered = LayeredPathService.request(
+            LayeredPathService.Outcome layered = LayeredPathService.requestNative(
                     mob,
                     x,
                     y,
                     z,
                     tolerance,
                     LayeredPathService.Purpose.ORDINARY,
+                    targetId,
                     targetId);
             if (layered == null) {
                 return new Result(Status.CANCELLED, null);
@@ -362,10 +368,13 @@ public final class PathService {
             }
 
             if (layered.status() != Status.UNSUPPORTED) {
-                if (layered.status() == Status.SUCCESS
+                SafeProbe probe = layered.safeProbe();
+                if (probe == null && (layered.status() == Status.SUCCESS
                         || layered.status() == Status.NODE_BUDGET_EXHAUSTED
-                        || layered.status() == Status.UNREACHABLE) {
-                    SafeProbe probe = classifyForward(mob, layered.path(), tolerance);
+                        || layered.status() == Status.UNREACHABLE)) {
+                    probe = classifyForward(mob, layered.path(), tolerance);
+                }
+                if (probe != null) {
                     return new SafeResult(
                             layered.status(),
                             probe.path(),

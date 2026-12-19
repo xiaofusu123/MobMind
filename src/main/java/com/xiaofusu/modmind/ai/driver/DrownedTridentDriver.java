@@ -36,6 +36,10 @@ public final class DrownedTridentDriver implements MechanicsDriver {
         this.seeTime = 0;
         this.lastTargetId = null;
         this.drowned.stopUsingItem();
+        if (!this.hasValidTarget()) {
+            this.drowned.setAggressive(false);
+            return;
+        }
         this.drowned.setAggressive(true);
         this.drowned.startUsingItem(InteractionHand.MAIN_HAND);
     }
@@ -52,7 +56,10 @@ public final class DrownedTridentDriver implements MechanicsDriver {
     @Override
     public void tick() {
         LivingEntity target = this.drowned.getTarget();
-        if (target == null || !target.isAlive() || target.level() != this.drowned.level()) {
+        if (target == null || !target.isAlive() || target.isRemoved()
+                || target.level() != this.drowned.level()) {
+            this.drowned.stopUsingItem();
+            this.drowned.setAggressive(false);
             return;
         }
 
@@ -95,5 +102,13 @@ public final class DrownedTridentDriver implements MechanicsDriver {
                     ATTACK_INTERVAL,
                     ATTACK_INTERVAL));
         }
+    }
+
+    private boolean hasValidTarget() {
+        LivingEntity target = this.drowned.getTarget();
+        return target != null
+                && target.isAlive()
+                && !target.isRemoved()
+                && target.level() == this.drowned.level();
     }
 }

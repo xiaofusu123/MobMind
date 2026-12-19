@@ -2958,6 +2958,11 @@ public final class MobMindAcceptanceGameTests {
             helper.assertTrue(
                     WitherChoreographer.breakAim(wither) == null,
                     "D-31 obstruction approach must be inactive without a real hurt break window");
+            wither.getAttribute(Attributes.MAX_HEALTH).setBaseValue(450.0D);
+            BossEnhancement.ensureApplied(wither);
+            helper.assertTrue(
+                    wither.getAttributeValue(Attributes.MAX_HEALTH) == 450.0D,
+                    "D-32 must not overwrite an external max-health base change while the rule value is unchanged");
         } finally {
             if (wither != null) {
                 WitherChoreographer.clearState(wither);

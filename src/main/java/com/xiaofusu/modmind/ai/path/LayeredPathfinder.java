@@ -258,6 +258,7 @@ final class LayeredPathfinder {
         private boolean resetSearch() {
             this.nodes.clear();
             this.open.clear();
+            this.visited = 0;
             this.startNode = this.createStartNode();
             this.bestNode = this.startNode;
             this.budgetExhausted = false;
@@ -465,7 +466,7 @@ final class LayeredPathfinder {
             for (int index = 0; index < path.getNodeCount(); index++) {
                 Node node = path.getNode(index);
                 if (this.snapshot.canSeeSky(node.x, node.y, node.z)) {
-                    return path.getNodeCount() <= index ? null : truncate(path, index);
+                    return index <= 0 ? null : truncate(path, index);
                 }
             }
 
@@ -478,7 +479,7 @@ final class LayeredPathfinder {
                 nodes.add(path.getNode(index));
             }
 
-            return new Path(nodes, path.getTarget(), path.canReach());
+            return new Path(nodes, path.getTarget(), false);
         }
 
         private @Nullable Node createStartNode() {

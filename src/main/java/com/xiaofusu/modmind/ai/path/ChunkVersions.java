@@ -4,6 +4,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+import com.xiaofusu.modmind.MobMindConfig;
+
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -30,6 +32,12 @@ public final class ChunkVersions {
             return;
         }
 
+        if (!MobMindConfig.ENABLE_LAYERED_PATHFINDING.getAsBoolean()
+                && !PathSnapshotCache.hasSections(serverLevel)
+                && !LayeredPathService.hasCachedResults()) {
+            return;
+        }
+
         long key = pos.toLong();
         synchronized (LEVELS) {
             LevelState state = state(serverLevel);
@@ -37,7 +45,6 @@ public final class ChunkVersions {
         }
 
         PathSnapshotCache.onChunkChanged(serverLevel, pos);
-        LayeredPathService.onChunkChanged(serverLevel, pos);
     }
 
     public static void onChunkUnload(ServerLevel level, ChunkPos pos) {
@@ -50,7 +57,6 @@ public final class ChunkVersions {
         }
 
         PathSnapshotCache.onChunkChanged(level, pos);
-        LayeredPathService.onChunkChanged(level, pos);
     }
 
     public static Map<Long, Long> capture(

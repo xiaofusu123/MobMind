@@ -67,7 +67,10 @@ public final class BowAttackDriver implements MechanicsDriver {
     @Override
     public void tick() {
         LivingEntity target = this.mob.getTarget();
-        if (target == null || !target.isAlive() || target.level() != this.mob.level()) {
+        if (target == null || !target.isAlive() || target.isRemoved()
+                || target.level() != this.mob.level()) {
+            this.sightStance.cancel();
+            this.mob.stopUsingItem();
             return;
         }
 

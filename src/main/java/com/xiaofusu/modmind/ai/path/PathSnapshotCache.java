@@ -1,9 +1,11 @@
 package com.xiaofusu.modmind.ai.path;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 
 import com.xiaofusu.modmind.MobMindConfig;
@@ -37,6 +39,15 @@ public final class PathSnapshotCache {
             BlockPos center,
             int horizontalRadius,
             int verticalRadius) {
+        return capture(level, center, horizontalRadius, verticalRadius, true);
+    }
+
+    public static @Nullable PathSnapshot capture(
+            ServerLevel level,
+            BlockPos center,
+            int horizontalRadius,
+            int verticalRadius,
+            boolean skyVisibility) {
         int minX = center.getX() - horizontalRadius;
         int maxX = center.getX() + horizontalRadius;
         int minZ = center.getZ() - horizontalRadius;
@@ -83,6 +94,9 @@ public final class PathSnapshotCache {
                                 && now - snapshot.createdAtGameTime() > SECTION_TTL_TICKS) {
                             snapshot = captureSection(chunk, chunkX, sectionY, chunkZ, now);
                             cache.sections.put(key, snapshot);
+                            cache.byChunk
+                                    .computeIfAbsent(ChunkPos.asLong(chunkX, chunkZ), ignored -> new HashSet<>())
+                                    .add(key);
                         }
 
                         int sectionX = chunkX - minChunkX;
@@ -97,12 +111,14 @@ public final class PathSnapshotCache {
             trimGlobal();
         }
 
-        int skySizeX = maxX - minX + 1;
-        int skySizeZ = maxZ - minZ + 1;
+        int skySizeX = skyVisibility ? maxX - minX + 1 : 0;
+        int skySizeZ = skyVisibility ? maxZ - minZ + 1 : 0;
         int[] skyHeights = new int[skySizeX * skySizeZ];
-        for (int z = minZ; z <= maxZ; z++) {
-            for (int x = minX; x <= maxX; x++) {
-                skyHeights[(z - minZ) * skySizeX + (x - minX)] = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+        if (skyVisibility) {
+            for (int z = minZ; z <= maxZ; z++) {
+                for (int x = minX; x <= maxX; x++) {
+                    skyHeights[(z - minZ) * skySizeX + (x - minX)] = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+                }
             }
         }
 
@@ -175,15 +191,19 @@ public final class PathSnapshotCache {
                 return;
             }
 
-            int chunkX = pos.x;
-            int chunkZ = pos.z;
-            Iterator<Map.Entry<Long, SectionSnapshot>> iterator = cache.sections.entrySet().iterator();
-            while (iterator.hasNext()) {
-                long sectionKey = iterator.next().getKey();
-                if (SectionPos.x(sectionKey) == chunkX && SectionPos.z(sectionKey) == chunkZ) {
-                    iterator.remove();
+            Set<Long> sectionKeys = cache.byChunk.remove(pos.toLong());
+            if (sectionKeys != null) {
+                for (long sectionKey : sectionKeys) {
+                    cache.sections.remove(sectionKey);
                 }
             }
+        }
+    }
+
+    public static boolean hasSections(ServerLevel level) {
+        synchronized (LEVELS) {
+            LevelCache cache = LEVELS.get(level);
+            return cache != null && !cache.sections.isEmpty();
         }
     }
 
@@ -194,7 +214,7 @@ public final class PathSnapshotCache {
     }
 
     public static boolean chunksLoaded(ServerLevel level, PathSnapshot snapshot) {
-        for (long key : snapshot.chunkPositions()) {
+        for (long key : snapshot.chunkPositionsRaw()) {
             int chunkX = ChunkPos.getX(key);
             int chunkZ = ChunkPos.getZ(key);
             if (level.getChunkSource().getChunkNow(chunkX, chunkZ) == null) {
@@ -213,8 +233,7 @@ public final class PathSnapshotCache {
                 return;
             }
 
-            iterator.next();
-            iterator.remove();
+            removeSection(cache, iterator.next());
         }
     }
 
@@ -247,12 +266,27 @@ public final class PathSnapshotCache {
                 return;
             }
 
-            victim.sections.remove(victimKey);
+            removeSection(victim, victimKey);
             total--;
+        }
+    }
+
+    private static void removeSection(LevelCache cache, long sectionKey) {
+        cache.sections.remove(sectionKey);
+        long chunkKey = ChunkPos.asLong(SectionPos.x(sectionKey), SectionPos.z(sectionKey));
+        Set<Long> sectionKeys = cache.byChunk.get(chunkKey);
+        if (sectionKeys == null) {
+            return;
+        }
+
+        sectionKeys.remove(sectionKey);
+        if (sectionKeys.isEmpty()) {
+            cache.byChunk.remove(chunkKey);
         }
     }
 
     private static final class LevelCache {
         private final LinkedHashMap<Long, SectionSnapshot> sections = new LinkedHashMap<>(64, 0.75F, true);
+        private final Map<Long, Set<Long>> byChunk = new HashMap<>();
     }
 }

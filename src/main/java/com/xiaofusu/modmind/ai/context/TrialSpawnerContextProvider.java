@@ -1,9 +1,12 @@
 package com.xiaofusu.modmind.ai.context;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import com.xiaofusu.modmind.MobMind;
 
@@ -56,6 +59,7 @@ public final class TrialSpawnerContextProvider implements ContextProvider {
             LevelState state = LEVELS.get(serverLevel);
             if (state != null) {
                 state.spawners.remove(spawner);
+                rebuildIndex(state);
             }
             return;
         }
@@ -64,6 +68,7 @@ public final class TrialSpawnerContextProvider implements ContextProvider {
         // without retaining the block entity anywhere.
         for (LevelState state : LEVELS.values()) {
             state.spawners.remove(spawner);
+            rebuildIndex(state);
         }
     }
 
@@ -97,24 +102,16 @@ public final class TrialSpawnerContextProvider implements ContextProvider {
         }
 
         TrialMemberContext found = null;
-        for (Entry entry : state.spawners.values()) {
-            TrialSpawnerSnapshot snapshot = entry.snapshot;
-            if (snapshot == null || !snapshot.currentMobs().contains(mob.getUUID())) {
-                continue;
-            }
-
-            if (!isTrackedBy(mob, snapshot.spawnerPos())) {
+        for (Entry entry : state.index.getOrDefault(mob.getUUID(), List.of())) {
+            if (entry.snapshot == null || !isTrackedBy(mob, entry.snapshot.spawnerPos())) {
                 continue;
             }
 
             if (found != null) {
-                // The entity is recorded by multiple loaded spawners and the
-                // ownership cannot be determined. Do not fabricate one and do
-                // not impose either spawner's radius.
                 return null;
             }
 
-            found = new TrialMemberContext(EVENT_TYPE, entry.epoch, snapshot, HARD_CONSTRAINT_DISTANCE);
+            found = new TrialMemberContext(EVENT_TYPE, entry.epoch, entry.snapshot, HARD_CONSTRAINT_DISTANCE);
         }
 
         return found;
@@ -136,22 +133,28 @@ public final class TrialSpawnerContextProvider implements ContextProvider {
         }
 
         int matches = 0;
-        for (Entry entry : state.spawners.values()) {
-            TrialSpawnerSnapshot snapshot = entry.snapshot;
-            if (snapshot == null || !snapshot.currentMobs().contains(mob.getUUID())) {
-                continue;
-            }
-
-            if (!isTrackedBy(mob, snapshot.spawnerPos())) {
-                continue;
-            }
-
-            if (++matches > 1) {
-                return true;
+        for (Entry entry : state.index.getOrDefault(mob.getUUID(), List.of())) {
+            if (entry.snapshot != null && isTrackedBy(mob, entry.snapshot.spawnerPos())) {
+                if (++matches > 1) {
+                    return true;
+                }
             }
         }
 
         return false;
+    }
+
+    private static void rebuildIndex(LevelState state) {
+        state.index.clear();
+        for (Entry entry : state.spawners.values()) {
+            if (entry.snapshot == null) {
+                continue;
+            }
+
+            for (UUID member : entry.snapshot.currentMobs()) {
+                state.index.computeIfAbsent(member, ignored -> new ArrayList<>()).add(entry);
+            }
+        }
     }
 
     public static @Nullable TrialSpawnerSnapshot snapshotAt(ServerLevel level, BlockPos pos) {
@@ -203,6 +206,7 @@ public final class TrialSpawnerContextProvider implements ContextProvider {
                         exception);
             }
         }
+        rebuildIndex(state);
     }
 
     @Override
@@ -242,5 +246,6 @@ public final class TrialSpawnerContextProvider implements ContextProvider {
 
     private static final class LevelState {
         final Map<TrialSpawnerBlockEntity, Entry> spawners = new IdentityHashMap<>();
+        final Map<UUID, List<Entry>> index = new HashMap<>();
     }
 }

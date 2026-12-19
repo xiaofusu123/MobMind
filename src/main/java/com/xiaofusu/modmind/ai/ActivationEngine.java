@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -13,6 +14,7 @@ import com.xiaofusu.modmind.MobMind;
 import com.xiaofusu.modmind.MobMindConfig;
 import com.xiaofusu.modmind.ai.context.ContextConstraint;
 import com.xiaofusu.modmind.ai.context.ContextService;
+import com.xiaofusu.modmind.ai.path.LayeredPathService;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -124,25 +126,25 @@ public final class ActivationEngine {
         }
 
         List<Mob> ordered = new ArrayList<>(state.candidates.size());
-        for (Mob mob : state.candidates) {
+        Iterator<Mob> iterator = state.candidates.iterator();
+        while (iterator.hasNext()) {
+            Mob mob = iterator.next();
             if (mob.isRemoved() || mob.level() != level) {
-                state.candidates.remove(mob);
-            } else {
+                iterator.remove();
+                continue;
+            }
+
+            clearInvalidPlayerTarget(mob);
+            if (nearestPlayerDistanceSq(level, mob) <= releaseSq) {
                 ordered.add(mob);
+            } else {
+                continue;
             }
         }
 
         ordered.sort(Comparator
                 .comparingDouble((Mob mob) -> nearestPlayerDistanceSq(level, mob))
                 .thenComparingInt(Entity::getId));
-
-        // A creative/spectator player is never a valid combat target. Clearing
-        // such a target here also covers targets that were restored from a
-        // snapshot or set by vanilla alerts/reinforcements without a running
-        // target Goal, which would otherwise be able to outlive the switch.
-        for (Mob mob : ordered) {
-            clearInvalidPlayerTarget(mob);
-        }
 
         int cap = MobMindConfig.MAX_ACTIVE_AGENTS_PER_LEVEL.getAsInt();
         for (Mob mob : ordered) {
@@ -256,6 +258,7 @@ public final class ActivationEngine {
         Mob mob = agent.mob;
         clearInvalidPlayerTarget(mob);
 
+        LayeredPathService.cancel(mob);
         agent.stopDrivers();
         mob.goalSelector.removeGoal(agent.host);
         agent.restoreMoveControlOverlay();
@@ -406,7 +409,25 @@ public final class ActivationEngine {
         return nextTickCount <= 1 || ((nextTickCount + mob.getId()) & 1) == 0;
     }
 
-    private static double nearestPlayerDistanceSq(ServerLevel level, Mob mob) {
+    public static double nearestPlayerDistanceSq(ServerLevel level, Mob mob) {
+        LevelState state = levelState(level);
+        long now = level.getGameTime();
+        if (state.distanceGameTime != now) {
+            state.distanceGameTime = now;
+            state.nearestPlayerDistances.clear();
+        }
+
+        Double cached = state.nearestPlayerDistances.get(mob);
+        if (cached != null) {
+            return cached;
+        }
+
+        double nearest = computeNearestPlayerDistanceSq(level, mob);
+        state.nearestPlayerDistances.put(mob, nearest);
+        return nearest;
+    }
+
+    private static double computeNearestPlayerDistanceSq(ServerLevel level, Mob mob) {
         double nearest = Double.MAX_VALUE;
         for (ServerPlayer player : level.players()) {
             if (player.isSpectator()) {
@@ -426,5 +447,7 @@ public final class ActivationEngine {
     private static final class LevelState {
         final Set<Mob> candidates = Collections.newSetFromMap(new IdentityHashMap<>());
         final Map<Mob, BrainAgent> agents = new IdentityHashMap<>();
+        final Map<Mob, Double> nearestPlayerDistances = new IdentityHashMap<>();
+        long distanceGameTime = Long.MIN_VALUE;
     }
 }

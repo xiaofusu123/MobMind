@@ -1,5 +1,8 @@
 package com.xiaofusu.modmind.boss;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -24,8 +27,12 @@ public final class BossEnhancement {
     public static final double ENDER_DRAGON_VANILLA_MAX_HEALTH = 200.0D;
     public static final int WITHER_DEFAULT_MAX_HEALTH = 600;
     public static final int ENDER_DRAGON_DEFAULT_MAX_HEALTH = 1000;
+    private static final Map<Entity, Applied> APPLIED = new WeakHashMap<>();
 
     private BossEnhancement() {
+    }
+
+    private record Applied(double desired) {
     }
 
     /**
@@ -75,18 +82,23 @@ public final class BossEnhancement {
         }
         double oldBase = maxHealth.getBaseValue();
         boolean wasFull = oldBase > 0.0D && living.getHealth() >= oldBase - 1.0E-4D;
-        if (oldBase != desired) {
-            maxHealth.setBaseValue(desired);
+        Applied applied = APPLIED.get(entity);
+        boolean baseChanged = false;
+        if (applied == null || applied.desired() != desired) {
+            if (oldBase != desired) {
+                maxHealth.setBaseValue(desired);
+                baseChanged = true;
+            }
+        }
+        APPLIED.put(entity, new Applied(desired));
+        if (baseChanged) {
             float newMax = living.getMaxHealth();
             if (living.getHealth() > newMax) {
                 living.setHealth(newMax);
             }
         }
-        // Newly spawned bosses start at the configured full health. Existing
-        // bosses follow a changed maximum only if they were still full; a
-        // damaged boss is never healed or rescaled. Turning D-32 off keeps
-        // vanilla's own max-health clamp behavior.
-        if (enhancement && (freshSpawn || (oldBase != desired && wasFull))) {
+        // Keep damaged bosses at their current health.
+        if (enhancement && (freshSpawn || (baseChanged && wasFull))) {
             living.setHealth(living.getMaxHealth());
         }
     }

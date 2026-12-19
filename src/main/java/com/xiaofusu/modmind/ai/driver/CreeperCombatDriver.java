@@ -56,7 +56,10 @@ public final class CreeperCombatDriver implements MechanicsDriver {
         }
 
         if (this.avoid.tick()) {
-            this.stopMelee();
+            if (this.meleeRunning) {
+                this.stopMelee();
+                this.avoid.reissueNavigation();
+            }
             return;
         }
 

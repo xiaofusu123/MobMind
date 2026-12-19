@@ -68,6 +68,7 @@ public final class RaidRoleService {
             return;
         }
 
+        state.epochs.keySet().removeIf(mob -> mob.isRemoved() || mob.level() != level);
         Map<Mob, Assignment> next = new IdentityHashMap<>();
         int roleGroupCount = 0;
         for (RaidSquadService.SquadView squad : RaidSquadService.squads(level)) {
@@ -110,6 +111,9 @@ public final class RaidRoleService {
                 }
                 UUID targetId = target.getUUID();
                 Assignment previous = state.assignments.get(member);
+                if (previous != null) {
+                    state.epochs.merge(member, previous.epoch(), Math::max);
+                }
                 if (previous != null
                         && previous.raid() == squad.raid()
                         && previous.wave() == squad.wave()
@@ -126,7 +130,7 @@ public final class RaidRoleService {
                     }
                 }
 
-                int epoch = previous == null ? 1 : previous.epoch() + 1;
+                int epoch = state.nextEpoch(member);
                 next.put(member, new Assignment(
                         squad.raid(),
                         squad.wave(),
@@ -259,5 +263,12 @@ public final class RaidRoleService {
     private static final class LevelState {
         long nextUpdateGameTime;
         Map<Mob, Assignment> assignments = new IdentityHashMap<>();
+        Map<Mob, Integer> epochs = new IdentityHashMap<>();
+
+        int nextEpoch(Mob member) {
+            int epoch = this.epochs.getOrDefault(member, 0) + 1;
+            this.epochs.put(member, epoch);
+            return epoch;
+        }
     }
 }

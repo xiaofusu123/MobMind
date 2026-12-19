@@ -66,11 +66,17 @@ public final class CompositeControl {
     }
 
     public static void onMobJoin(ServerLevel level, Mob mob) {
-        if (!isCompositeMountType(mob.getType())) {
+        if (!isCompositeMountType(mob.getType()) || !mob.isVehicle()) {
             return;
         }
 
         levelState(level).candidates.add(mob);
+    }
+
+    public static void onMount(ServerLevel level, Mob mob) {
+        if (isCompositeMountType(mob.getType())) {
+            levelState(level).candidates.add(mob);
+        }
     }
 
     public static void onMobLeave(ServerLevel level, Mob mob) {

@@ -77,13 +77,17 @@ public final class SafeMovement {
             @Nullable BlockPos edgePos) {
     }
 
-    private record TargetKey(UUID id, BlockPos position, PathEpoch epoch) {
+    private record TargetKey(UUID id, PathEpoch epoch) {
     }
 
     private record PointKey(@Nullable Object key, PathEpoch epoch) {
     }
 
     private SafeMovement() {
+    }
+
+    public static void onMobLeave(Mob mob) {
+        EDGE_CACHE.remove(mob);
     }
 
     public static boolean enabled() {
@@ -202,7 +206,7 @@ public final class SafeMovement {
                 target.getY(),
                 target.getZ(),
                 1,
-                new TargetKey(target.getUUID(), target.blockPosition(), effectiveEpoch),
+                new TargetKey(target.getUUID(), effectiveEpoch),
                 LayeredPathService.Purpose.TARGET,
                 effectiveEpoch,
                 target.getUUID(),

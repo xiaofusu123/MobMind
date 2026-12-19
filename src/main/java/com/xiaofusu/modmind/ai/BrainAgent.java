@@ -30,6 +30,7 @@ final class BrainAgent {
     private @Nullable OverlayMoveControl overlayMoveControl;
     boolean active = true;
     boolean failed;
+    private boolean driversStopped;
 
     BrainAgent(
             Mob mob,
@@ -66,6 +67,7 @@ final class BrainAgent {
                 return;
             }
         }
+        this.driversStopped = false;
     }
 
     private void restoreTargetAfterOldGoalCleanup() {
@@ -157,6 +159,10 @@ final class BrainAgent {
     }
 
     void stopDrivers() {
+        if (this.driversStopped) {
+            return;
+        }
+        this.driversStopped = true;
         for (int index = this.drivers.size() - 1; index >= 0; index--) {
             try {
                 this.drivers.get(index).stop();

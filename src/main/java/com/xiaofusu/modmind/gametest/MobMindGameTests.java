@@ -17,6 +17,7 @@ import com.xiaofusu.modmind.ai.context.RaidContextProvider;
 import com.xiaofusu.modmind.ai.context.RaidEventContext;
 import com.xiaofusu.modmind.ai.context.TrialMemberContext;
 import com.xiaofusu.modmind.ai.context.TrialSpawnerContextProvider;
+import com.xiaofusu.modmind.ai.driver.SpearUseDriver;
 import com.xiaofusu.modmind.ai.illager.IllagerAccess;
 import com.xiaofusu.modmind.composite.CompositeControl;
 import com.xiaofusu.modmind.nativeai.BreezeNativeProfile;
@@ -26,6 +27,7 @@ import com.xiaofusu.modmind.nativeai.NativeBrainProfiles;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -35,8 +37,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.camel.CamelHusk;
 import net.minecraft.world.entity.animal.chicken.Chicken;
@@ -55,6 +59,9 @@ import net.minecraft.world.entity.monster.zombie.Drowned;
 import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.raid.Raid;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.KineticWeapon;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.TrialSpawnerBlockEntity;
 import net.minecraft.world.level.block.entity.trialspawner.TrialSpawnerStateData;
@@ -113,6 +120,7 @@ public final class MobMindGameTests {
         registerTest(event, data, "composite_ravager_ownership", MobMindGameTests::compositeRavagerOwnership);
         registerTest(event, data, "composite_camel_caravan", MobMindGameTests::compositeCamelCaravan);
         registerTest(event, data, "composite_nautilus_target", MobMindGameTests::compositeNautilusTarget);
+        registerTest(event, data, "spear_full_tick_gate", MobMindGameTests::spearFullTickGate);
         MobMindAcceptanceGameTests.register(event, data, optimizationData);
     }
 
@@ -141,6 +149,38 @@ public final class MobMindGameTests {
                 level.setChunkForced(chunkX + dx, chunkZ + dz, true);
             }
         }
+    }
+
+    private static void spearFullTickGate(GameTestHelper helper) {
+        int baseY = 400;
+        helper.setBlock(new BlockPos(0, baseY, 0), Blocks.STONE);
+        helper.setBlock(new BlockPos(3, baseY, 0), Blocks.STONE);
+        Zombie zombie = helper.spawn(EntityType.ZOMBIE, 0, baseY + 1, 0);
+        var target = helper.spawn(EntityType.ARMOR_STAND, 3, baseY + 1, 0);
+        zombie.goalSelector.removeAllGoals(goal -> true);
+        zombie.targetSelector.removeAllGoals(goal -> true);
+        zombie.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SPEAR));
+        zombie.setTarget(target);
+
+        SpearUseDriver driver = new SpearUseDriver(zombie, 1.0D, 1.0D, 10.0F, 2.0F);
+        driver.start();
+        KineticWeapon weapon = zombie.getMainHandItem().get(DataComponents.KINETIC_WEAPON);
+        helper.assertTrue(weapon != null, "Iron spear must expose kinetic weapon data");
+        int reduced = Mth.positiveCeilDiv(weapon.computeDamageUseDuration(), 2);
+        int fullTick = (zombie.getId() & 1) == 0 ? 2 : 3;
+
+        zombie.tickCount = fullTick;
+        driver.tick();
+        helper.assertTrue(zombie.isUsingItem(), "A full AI tick must start the spear charge");
+        zombie.tickCount = fullTick + 1;
+        for (int index = 0; index < reduced - 1; index++) {
+            driver.tick();
+        }
+        helper.assertTrue(zombie.isUsingItem(), "Half AI ticks must not advance spear engagement");
+        driver.stop();
+        target.discard();
+        zombie.discard();
+        helper.succeed();
     }
 
     private static void contextConstraintMath(GameTestHelper helper) {
