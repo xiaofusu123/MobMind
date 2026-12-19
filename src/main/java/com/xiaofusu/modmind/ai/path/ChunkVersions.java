@@ -1,6 +1,7 @@
 package com.xiaofusu.modmind.ai.path;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -16,6 +17,8 @@ import net.minecraft.world.level.Level;
  * it never changes the write result. See docs/architecture/mob-ai.md §7.3.
  */
 public final class ChunkVersions {
+    private static final long GENERATION_KEY = Long.MIN_VALUE;
+    private static final int MAX_TRACKED_CHUNKS = 8192;
     private static final Map<ServerLevel, LevelState> LEVELS = new WeakHashMap<>();
 
     private ChunkVersions() {
@@ -41,7 +44,7 @@ public final class ChunkVersions {
         long key = pos.toLong();
         synchronized (LEVELS) {
             LevelState state = state(serverLevel);
-            state.versions.put(key, state.versions.getOrDefault(key, 0L) + 1L);
+            state.bump(key, state.versions.getOrDefault(key, 0L) + 1L);
         }
 
         PathSnapshotCache.onChunkChanged(serverLevel, pos);
@@ -51,9 +54,7 @@ public final class ChunkVersions {
         long key = pos.toLong();
         synchronized (LEVELS) {
             LevelState state = state(level);
-            // Keep the version entry as a tombstone so a reloaded chunk cannot
-            // validate an old in-flight completion by restarting at zero.
-            state.versions.put(key, state.versions.getOrDefault(key, 0L) + 1L);
+            state.bump(key, state.versions.getOrDefault(key, 0L) + 1L);
         }
 
         PathSnapshotCache.onChunkChanged(level, pos);
@@ -74,6 +75,7 @@ public final class ChunkVersions {
                     captured.put(key, state.versions.getOrDefault(key, 0L));
                 }
             }
+            captured.put(GENERATION_KEY, state.generation);
         }
 
         return Map.copyOf(captured);
@@ -83,6 +85,13 @@ public final class ChunkVersions {
         synchronized (LEVELS) {
             LevelState state = state(level);
             for (Map.Entry<Long, Long> entry : captured.entrySet()) {
+                if (entry.getKey() == GENERATION_KEY) {
+                    if (state.generation != entry.getValue()) {
+                        return false;
+                    }
+                    continue;
+                }
+
                 if (state.versions.getOrDefault(entry.getKey(), 0L) != entry.getValue()) {
                     return false;
                 }
@@ -112,6 +121,21 @@ public final class ChunkVersions {
     }
 
     private static final class LevelState {
-        private final Map<Long, Long> versions = new HashMap<>();
+        private final Map<Long, Long> versions = new LinkedHashMap<>();
+        private long generation;
+
+        void bump(long key, long value) {
+            this.versions.put(key, value);
+            while (this.versions.size() > MAX_TRACKED_CHUNKS) {
+                var iterator = this.versions.keySet().iterator();
+                if (!iterator.hasNext()) {
+                    return;
+                }
+
+                iterator.next();
+                iterator.remove();
+                this.generation++;
+            }
+        }
     }
 }

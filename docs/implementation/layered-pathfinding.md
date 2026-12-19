@@ -91,6 +91,7 @@
 ## 9. 本轮重构加固
 
 - `ChunkVersions` 在 Layered 关闭、无快照缓存且无结果缓存时直接返回；`PathSnapshotCache` 增加按 chunk 的 section 索引；`LayeredPathService` 的结果缓存不再在方块写入时全表扫描，而是由读取时的区块版本校验失效。
+- `ChunkVersions` 的区块版本表限制为每关卡 8192 条；淘汰旧条目时递增 generation，使引用旧条目的快照或缓存结果失效，避免版本表随世界规模无限增长。
 - `PathSnapshotCache` 仅在 `avoidSun` 为真时构建高度图；读取快照的区块列表不再复制整个数组。
 - Layered 搜索修复走廊回退后 `visited` 未重置、太阳裁剪可能返回 0 节点路径的问题；worker 捕获 `Throwable` 后仍提交失败结果，避免 `inFlight` 名额泄漏。
 - `requestNative` 与 `requestSafe`/`requestForMovement` 使用独立请求流；目标 key 去掉目标方块位置并补传 target UUID，移动目标不再因每格移动取消在途请求。
