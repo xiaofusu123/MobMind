@@ -9,7 +9,7 @@
 
 本目录用**文件夹**分类：种族文档放入对应**维度**文件夹（按主题归类：僵尸、骷髅等归主世界，末影人、末影螨归末地），**Boss** 单独放在 `boss/`，**组合怪物**单独放在 `composite/`，**事件**文档放在 `events/`。种族文档内部再分变种，事件文档内部再分事件成员/状态。文件夹是归类，文档头部的 `维度` 行记录实际生成维度。
 
-**覆盖范围**：1.21.11 源码中按 `Monster`/`Enemy` 继承链统计到 41 个具体敌对类；39 个非 Boss 敌对类已有种族文档（变种归入所属种族文档），2 个 Boss（凋灵、末影龙）也有专项文档并决定保持原版。原生 Brain 组有独立适配器方案（保持原生 Brain）。组合怪物单列在 `composite/composite-mobs.md`；幻术师加入袭击生成。完整清单见 [覆盖矩阵](coverage.md)。
+**覆盖范围**：1.21.11 源码中按 `Monster`/`Enemy` 继承链统计到 41 个具体敌对类；39 个非 Boss 敌对类已有种族文档（变种归入所属种族文档），2 个 Boss（凋灵、末影龙）也有专项文档，分别按 D-31、D-30 采用“原版构件编排”并已实现（两套 AI 默认开启）。原生 Brain 组有独立适配器方案（保持原生 Brain）。组合怪物单列在 `composite/composite-mobs.md`；幻术师加入袭击生成。Boss 另有默认关闭的 D-32 世界游戏规则（凋灵 600、末影龙 1000，只改上限，创建世界时可设置）。完整清单见 [覆盖矩阵](coverage.md)。
 
 ## 1. 按维度与组合分类
 
@@ -44,7 +44,7 @@
 | [piglin.md](nether/piglin.md) | `piglin`、`piglin_brute` | **原生 Brain** | NativeBrainAdapter：只读上下文 + 有界移动叠加 |
 | [hoglin.md](nether/hoglin.md) | `hoglin`、`zoglin` | **原生 Brain** | NativeBrainAdapter：只读上下文 + 有界移动叠加 |
 | [blaze.md](nether/blaze.md) | `blaze` | GoalSelector/悬浮 | 走位/站位优化；`BlazeAttackDriver` 保留火球/近战；高度/缓降不变 |
-| [ghast.md](nether/ghast.md) | `ghast` | GoalSelector/飞行 | 飞行走位/朝向优化；`GhastShootFireballGoal` 保留；反射/爆炸不变 |
+| [ghast.md](nether/ghast.md) | `ghast` | GoalSelector/飞行 | 飞行走位/朝向优化；`enableGhast` 开启时首次索敌垂直过滤 ±16（关闭回退 ±4）；`GhastShootFireballGoal` 保留；反射/爆炸不变 |
 
 ### 1.3 末地（`end/`）
 
@@ -58,8 +58,8 @@
 
 | 文档 | 包含实体 | AI 家族 | 优化结论 |
 | --- | --- | --- | --- |
-| [wither.md](boss/wither.md) | `wither` | GoalSelector + 实体回调 | 保持原版；三头目标、无敌阶段、方块破坏、回血与自定义飞行不接管 |
-| [ender-dragon.md](boss/ender-dragon.md) | `ender_dragon` | `EnderDragonPhaseManager` | 保持原版；阶段机、直接飞行物理、多部位与 `EndDragonFight` 不接管 |
+| [wither.md](boss/wither.md) | `wither` | GoalSelector + 实体回调 | 方案二“原版构件编排”已实现（AI 默认开启）：默认保留属性，三头参数与终局保留；含侧头分火、三头合击、受击反压与破障取线；D-32 游戏规则可把生命上限设为 600 |
+| [ender-dragon.md](boss/ender-dragon.md) | `ender_dragon` | `EnderDragonPhaseManager` | 方案二“原版构件编排”已实现（AI 默认开启）：默认保留属性，阶段 ID 与终局保留；含多目标多发连射、越顶吐息、火球接冲撞、掠翼与受击回应目标优先；D-32 游戏规则可把生命上限设为 1000 |
 
 ### 1.5 组合怪物（`composite/`）
 
@@ -88,7 +88,7 @@
 - 没有等价机制的无目标行为保持原版：巡逻、庆典、避日、村庄游走、逃跑、随机游走等。
 - 档案只在实体有合法目标、满足前置条件时接管；目标消失或上下文结束即释放。
 - 需要在无目标上下文接管的档案，必须先在该种族/事件文档中给出等价驱动。
-- 当前唯一已设计、尚未实现的例外是袭击的共享穿村移动 Goal：它只负责行进，不进入 Brain、不读取/写入攻击目标；村外仍由原版 `PathfindToRaidGoal` 招募和接近。其余无目标行为继续按原版。
+- 袭击的共享穿村移动 Goal 已作为无目标例外实现：它只负责行进，不进入 Brain、不读取/写入攻击目标；村外仍由原版 `PathfindToRaidGoal` 招募和接近。其余无目标行为继续按原版。
 
 ### 3.2 接管时的目标与冷却
 
@@ -115,7 +115,7 @@
 ### 3.5 原生 Brain 与 Boss
 
 - 原生 Brain 生物（猪灵、疣猪兽、旋风人、监守者、嘎枝）不套用 GoalSelector `TacticalBrain` 或宿主 Goal/Flag 接管；通过独立 `NativeBrainAdapter` 保留原生 Brain，目标只读，不写攻击目标记忆。
-- Boss（凋灵、末影龙）保持原版：不建立 Brain 档案，不套用 GoalSelector 接管，不使用 `NativeBrainAdapter` 或新的 Boss 适配器；不注册 Provider、队伍或角色，也不作为首领关系来源。见 [凋灵](boss/wither.md)、[末影龙](boss/ender-dragon.md) 与架构第 17 节。
+- 凋灵按 D-31、末影龙按 D-30 采用各自独立 Boss 原版构件编排并已实现（均默认开启），不进入 `TacticalBrain`/`NativeBrainAdapter`、队伍、角色或首领关系；默认不改属性与构件参数，也不注册 Provider。D-32 的默认关闭 BOSS增强世界游戏规则把两个 Boss 的 `MAX_HEALTH` 上限按规则设为 600/1000，并让新生成的 Boss 以新上限满血开始；已受伤的已存在 Boss 不补满，原本满血的 Boss 随上限变化同步到新满值；不改其他机制，也不启用/停用 D-30/D-31 的 AI。见 [凋灵](boss/wither.md)、[末影龙](boss/ender-dragon.md)、[Boss 实现记录](../implementation/boss.md) 与架构第 17 节。
 
 ### 3.6 变种放入所属种族文档
 
@@ -145,7 +145,7 @@
 | 僵尸攻城 | 无 per-entity 标记；`VillageSiege` 直接创建普通 `Zombie`，spawn reason 为 `EVENT` | spawn reason 不持久化在实体上；不能按距离/夜晚/外观推断 | [zombie-siege](events/zombie-siege.md) |
 | 僵尸增援 | `Zombie.hurtServer` 的受击逻辑；`HurtByTargetGoal` 的警报 | 增援生成时直接 `setTarget` 攻击者；`setAlertOthers` 只警报同具体类且参数是被排除的类型；不是持久队伍 | [zombie-reinforcements](events/zombie-reinforcements.md) |
 | 组合控制 | `Mob.getControllingPassenger()` / `Entity.canControlVehicle()` / `EntityTypeTags.NON_CONTROLLING_RIDER` | 1.21.11 该标签只有 slime、magma_cube；多数敌对生物可作为控制乘客；`Ravager.updateControlFlags` 对 RAIDERS 有例外 | [composite-mobs](composite/composite-mobs.md) |
-| Boss 本体 | `EntityType.WITHER` / `EntityType.ENDER_DRAGON`；末影龙战斗由 `EndDragonFight.getDragonUUID()` 绑定 | Boss 保持原版，不作为团队/角色首领来源；不通过血量、名称或阶段推断成员关系 | [wither](boss/wither.md)、[ender-dragon](boss/ender-dragon.md) |
+| Boss 本体 | `EntityType.WITHER` / `EntityType.ENDER_DRAGON`；末影龙战斗由 `EndDragonFight.getDragonUUID()` 绑定 | 凋灵按 D-31、末影龙按 D-30 设计；D-32 的默认关闭生命上限开关独立。二者都不作为团队/角色首领来源；不通过血量、名称或阶段推断成员关系 | [wither](boss/wither.md)、[ender-dragon](boss/ender-dragon.md) |
 
 ## 5. 原版目标传播 / 移动任务传播清单
 

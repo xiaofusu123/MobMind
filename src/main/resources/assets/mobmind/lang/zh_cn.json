@@ -1,0 +1,9 @@
+{
+  "gamerule.category.mobmind.boss": "MobMind Boss",
+  "gamerule.mobmind.boss_enhancement": "BOSS增强",
+  "gamerule.mobmind.boss_enhancement.description": "开启时仅把凋灵和末影龙的最大生命值设为下方规则值，不补满当前生命。",
+  "gamerule.mobmind.wither_max_health": "凋灵最大生命值",
+  "gamerule.mobmind.wither_max_health.description": "BOSS增强开启时凋灵使用的最大生命值。",
+  "gamerule.mobmind.ender_dragon_max_health": "末影龙最大生命值",
+  "gamerule.mobmind.ender_dragon_max_health.description": "BOSS增强开启时末影龙使用的最大生命值。"
+}

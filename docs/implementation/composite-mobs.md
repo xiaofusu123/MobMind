@@ -115,7 +115,7 @@
 - `.\gradlew build --offline -I build/local-repo.init.gradle`：通过，产物 `build/libs/mobmind-1.0.0.jar`。
 - 开发专用服务器启动冒烟：`Done (1.501s)`，`mobmind.mixins.json (10)` 全部准备/应用，新增配置写入并加载，日志无 Mixin、AT、枚举或 MobMind 异常。
 - RCON 生命周期冒烟：在强制加载区块中用 `neoforge:spawn_type` NBT 生成五种组合结构，调试日志确认 `SPIDER_JOCKEY`、`CHICKEN_JOCKEY`、`RAVAGER_RIDER`、`CAMEL_HUSK_CARAVAN`、`ZOMBIE_NAUTILUS_JOCKEY` 全部激活；杀死各自骑手后五种组合全部释放，其中骆驼尸壳商队在尸壳死亡移除后以干枯者为控制乘客重新激活。日志无组合激活/协调失败异常。该测试只验证状态识别与生命周期，不验证攻击/速度/冲刺手感。
-- 劫掠兽骑手移动修复：用户在使用创造模式测试袭击时反馈骑手组合原地不动；定位到坐骑自己的 `RandomStrollGoal`/`PathfindToRaidGoal`/`StrollThroughVillageGoal` 仍被 `hasControllingPassenger()` 阻止，而无战斗目标时骑手移动输出又被吸收。新增 `EntityCompositeMixin`（当前 Mixin 总数 13）后，活跃劫掠兽骑手组合的坐骑无目标会随机游走、有目标会追击；`runGameTestServer` 51 个用例全部通过（新增 `composite_ravager_rider_moves`，覆盖无目标游走与目标追击），`gradlew build` 通过。
+- 劫掠兽骑手移动修复：用户在使用创造模式测试袭击时反馈骑手组合原地不动；定位到坐骑自己的 `RandomStrollGoal`/`PathfindToRaidGoal`/`StrollThroughVillageGoal` 仍被 `hasControllingPassenger()` 阻止，而无战斗目标时骑手移动输出又被吸收。新增 `EntityCompositeMixin` 后，活跃劫掠兽骑手组合的坐骑无目标会随机游走、有目标会追击；`runGameTestServer` 53 个用例全部通过（新增 `composite_ravager_rider_moves`，覆盖无目标游走与目标追击），`gradlew build` 通过。
 
 尚未完成：
 

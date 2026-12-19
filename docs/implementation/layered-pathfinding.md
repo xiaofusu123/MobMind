@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 状态 | 已实现可选后端并通过编译；已补齐角色/Tactic epoch、目标漂移、Pre 安装、每 tick 提交预算/观测、同步寻路入口统一和全局区段上限；GameTest 50 个 MobMind 用例（另有原版默认用例，共 51 个）全部通过；Native 仍是默认/降级后端；性能与逐语义对照尚未完成 |
+| 状态 | 已实现可选后端并通过编译；已补齐角色/Tactic epoch、目标漂移、Pre 安装、每 tick 提交预算/观测、同步寻路入口统一和全局区段上限；GameTest 52 个 MobMind 用例（另有原版默认用例，共 53 个）全部通过；Native 仍是默认/降级后端；性能与逐语义对照尚未完成 |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
 | 范围 | `ai/path` 下 Layered/异步地面寻路、快照/版本/缓存、失败分类与回退；不改变目标选择、战斗数值或 `PathNavigation` 跟随 |
 | 相关 | [架构 §7](../architecture/mob-ai.md)、[优化方向 §3.2](../architecture/optimization-directions.md)、[袭击小队与安全移动](raid-squad.md) |
@@ -76,7 +76,7 @@
 
 - `layered_path_async_basic`：22 格目标、1.2 格高墙、僵尸村民；验证首次请求等待、跨 tick 完成、远距粗层走廊 + 细层路径、目标 reached、节点数大于 1。同一用例随后把节点预算降到 256 并请求封闭目标，验证返回 `NODE_BUDGET_EXHAUSTED` 而不是 `SUCCESS`/`UNREACHABLE`；最后发起一次 SafeMovement 请求但不再调用它，验证路径由 Pre 直接安装到 `PathNavigation`。
 - `layered_snapshot_version`：验证区块写入递增版本、旧快照保持不变、新快照不会复用失效区段。
-- 全量 `runGameTestServer`：50 个 MobMind 用例 + 1 个原版默认用例 = 51 个全部通过；其中 8 个优化批次用例包含上述两个新用例。
+- 全量 `runGameTestServer`：52 个 MobMind 用例 + 1 个原版默认用例 = 53 个全部通过；其中 8 个优化批次用例包含上述两个新用例。
 
 ## 8. 文档对照与仍未完成
 

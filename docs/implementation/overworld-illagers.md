@@ -5,7 +5,7 @@
 | 范围 | 掠夺者、卫道士、唤魔者、幻术师、劫掠兽、女巫；袭击角色组与幻术师入袭击 |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
 | 设计依据 | [怪物 AI 架构](../architecture/mob-ai.md)、[掠夺者](../plans/overworld/pillager.md)、[卫道士](../plans/overworld/vindicator.md)、[唤魔者](../plans/overworld/evoker.md)、[幻术师](../plans/overworld/illusioner.md)、[劫掠兽](../plans/overworld/ravager.md)、[女巫](../plans/overworld/witch.md)、[袭击](../plans/events/raid.md) |
-| 状态 | 已编译、构建；开发专用服务器启动、枚举扩展与六类实体生成冒烟通过；GameTest 共 50 个 MobMind 用例（另有原版默认用例，共 51 个）全部通过；袭击小队/共享穿村/小队 Boids/安全移动见 [raid-squad.md](raid-squad.md)，Layered/异步寻路见 [layered-pathfinding.md](layered-pathfinding.md)；逐场景人工对照待补 |
+| 状态 | 已编译、构建；开发专用服务器启动、枚举扩展与六类实体生成冒烟通过；GameTest 共 52 个 MobMind 用例（另有原版默认用例，共 53 个）全部通过；袭击小队/共享穿村/小队 Boids/安全移动见 [raid-squad.md](raid-squad.md)，Layered/异步寻路见 [layered-pathfinding.md](layered-pathfinding.md)，Boss 见 [boss.md](boss.md)；逐场景人工对照待补 |
 
 ## 1. 代码边界
 

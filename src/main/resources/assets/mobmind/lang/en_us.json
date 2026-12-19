@@ -11,5 +11,12 @@
   "mobmind.configuration.enableNativeReadOnlyContext": "Enable Native Read-Only Context",
   "mobmind.configuration.enableNativeMovementOverlay": "Enable Native Movement Overlay",
   "mobmind.configuration.nativeOverlayMaxNeighbors": "Overlay Max Neighbors",
-  "mobmind.configuration.nativeOverlayStrength": "Overlay Strength"
+  "mobmind.configuration.nativeOverlayStrength": "Overlay Strength",
+  "gamerule.category.mobmind.boss": "MobMind Boss",
+  "gamerule.mobmind.boss_enhancement": "BOSS Enhancement",
+  "gamerule.mobmind.boss_enhancement.description": "When enabled, only sets the maximum health of the Wither and Ender Dragon to the rules below; current health is not refilled.",
+  "gamerule.mobmind.wither_max_health": "Wither Max Health",
+  "gamerule.mobmind.wither_max_health.description": "Maximum health used for the Wither when BOSS Enhancement is enabled.",
+  "gamerule.mobmind.ender_dragon_max_health": "Ender Dragon Max Health",
+  "gamerule.mobmind.ender_dragon_max_health.description": "Maximum health used for the Ender Dragon when BOSS Enhancement is enabled."
 }

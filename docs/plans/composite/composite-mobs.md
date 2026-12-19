@@ -124,7 +124,7 @@
 
 - 唤魔者与恼鬼是 owner/召唤关系，不是骑乘组合；见 [唤魔者](../overworld/evoker.md)、[恼鬼](../overworld/vex.md)。
 - 袭击中的波次队长、旗帜继承与角色层见 [袭击](../events/raid.md)；试炼刷怪笼成员见 [试炼刷怪笼](../events/trial-spawner.md)。
-- 多部位 Boss（凋灵、末影龙）不在组合范围，各自保持原版，见 [凋灵](../boss/wither.md)、[末影龙](../boss/ender-dragon.md)；不按骑乘组合处理。
+- 多部位 Boss（凋灵、末影龙）不在组合范围：凋灵按 D-31、末影龙按 D-30 采用原版构件编排并已实现（默认关闭），见 [凋灵](../boss/wither.md)、[末影龙](../boss/ender-dragon.md)与[Boss 实现记录](../../implementation/boss.md)；不按骑乘组合处理。
 - 上述关系不构成“组合实体”，不能据此合并目标、队伍或控制权。
 
 ## 3. 组合 AI 修复内容

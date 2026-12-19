@@ -15,7 +15,7 @@
 - Brain 只在有目标时接管飞行移动；目标消失、超出条件或释放后，原版 `RandomFloatAroundGoal` 恢复。
 - 火球继续由原版 `GhastShootFireballGoal` 执行：64 格与视线、10 tick 音效、20 tick 发射、`chargeTime=-40`、`ExplosionPower` 与 `LargeFireball` 完全不变。
 - `GhastLookDriver` 复现 `GhastLookGoal` 的 `faceMovementDirection`；`GhastMoveControl` 与 `travelFlying` 不改。
-- 保留目标选择只接受玩家且 y 差 ≤4 的规则；不新增目标、警报或目标传播；不分配角色、队伍、共享目标；不使用 Boids/Retreat。
+- 目标选择只接受玩家；`enableGhast=true` 时垂直过滤由原版 `<=4.0` 放宽到 `<=16.0`，`enableGhast=false` 时回退原版 `<=4.0`；不新增目标类型、警报或目标传播；不分配角色、队伍、共享目标；不使用 Boids/Retreat。
 
 ## 2. 原版机制与约束（源码核对）
 
@@ -34,11 +34,11 @@
 - goal 5 `RandomFloatAroundGoal`（Flag MOVE）：在自身 ±16 格范围内选点（受 home 限制，最多 64 次尝试），把目标交给 `MoveControl`；
 - goal 7 `GhastLookGoal`（Flag LOOK）；
 - goal 7 `GhastShootFireballGoal`（没有设置 Goal Flag）；
-- targetSelector：goal 1 `NearestAttackableTargetGoal<Player>`，构造参数为随机间隔 10、需要视线、不要求可达，过滤条件为 `|目标.y - 自身.y| <= 4.0`。
+- targetSelector：goal 1 `NearestAttackableTargetGoal<Player>`，构造参数为随机间隔 10、需要视线、不要求可达；原版过滤条件为 `|目标.y - 自身.y| <= 4.0`。`GhastTargetingMixin` 在 `registerGoals` 末尾以相同构造参数重建该 Goal：`enableGhast=true` 时过滤为 `<=16.0`，关闭时保持 `<=4.0`。
 
 目标选择没有 `HurtByTargetGoal`，没有门/近战 Goal，也没有同类警报。
 
-**索敌高度差说明**：`|目标.y - 自身.y| <= 4.0` 是原版首次索敌时的过滤条件，只在 `NearestAttackableTargetGoal` 选择目标时检查。目标锁定后，`TargetGoal.canContinueToUse()` 不再重检 y 差；但如果目标中途丢失，重新索敌仍受这个 ≤4 格限制。该规则是原版恶魂的索敌边界，MobMind 不修改 `targetSelector`；如要放宽或移除，必须另行决策并同步修改本方案的保留项、禁止项与验收。
+**索敌高度差说明**：`|目标.y - 自身.y|` 过滤只在 `NearestAttackableTargetGoal` 选择目标时检查。目标锁定后，`TargetGoal.canContinueToUse()` 不再重检 y 差；但如果目标中途丢失，重新索敌仍受当前过滤限制（`enableGhast=true` 为 `<=16`，关闭时为原版 `<=4`）。`GhastFlightDriver` 的 4 格高度差仍只是是否请求调整高度的战斗站位阈值，不是索敌过滤。
 
 ### 2.3 GhastShootFireballGoal
 
@@ -90,7 +90,7 @@
 
 ### 3.5 目标与角色
 
-- 目标选择保持原版：玩家、随机间隔 10、需要视线、y 差 ≤4；没有 `HurtByTargetGoal`、没有同类警报。
+- 目标选择只接受玩家，其余构造参数保持原版（随机间隔 10、需要视线、不要求可达）；垂直过滤在 `enableGhast=true` 时为 ≤16，关闭时回退原版 ≤4；没有 `HurtByTargetGoal`、没有同类警报。
 - Brain 只读 `getTarget()`；不新增目标、警报或目标传播。
 - 不分配角色、队伍、侧翼或共享目标；不启用 Boids/Retreat；不创建/晋升首领。
 
@@ -106,7 +106,7 @@
 - `RandomFloatAroundGoal`、`GhastLookGoal`、`GhastShootFireballGoal` 与全部构造参数；`GhastShootFireballGoal` 不设 Goal Flag。
 - 64 格与视线门槛、10 tick 音效、20 tick 发射、`chargeTime=-40`、`ExplosionPower` 默认值与 NBT 覆盖。
 - `LargeFireball` 的弹道、爆炸、点燃；火球反射的 1000 伤害分支与 `isInvulnerableTo` 特殊处理。
-- 玩家目标选择的 y 差 ≤4 过滤（仅首次索敌；锁定后不再重检 y 差，丢失目标后重新索敌仍受此限制）；无 `HurtByTargetGoal`、无近战、无门行为。
+- 玩家目标选择的 y 差过滤（`enableGhast=true` 时 `<=16`，关闭时原版 `<=4`；仅首次索敌，锁定后不再重检 y 差，丢失目标后重新索敌仍受当前过滤限制）；无 `HurtByTargetGoal`、无近战、无门行为。
 - 属性、经验、音效、生成规则与 `getMaxSpawnClusterSize() = 1`；`GhastLookGoal` 的 `faceMovementDirection` 语义由 `GhastLookDriver` 等价保留。
 
 ## 5. 禁止项
@@ -116,7 +116,7 @@
 - 不修改 64 格/视线门槛、10/20 tick、`chargeTime=-40`、`ExplosionPower`、火球生成位置、方向、弹道或反射 1000 伤害分支。
 - 不修改 `GhastLookGoal` 的 `faceMovementDirection` 语义；不改成持续注视目标。
 - 不把恶魂改成地面寻路单位；不使用 `PathNavigation` 替代 `GhastMoveControl`。
-- 不修改或移除首次索敌的 `|目标.y - 自身.y| <= 4.0` 过滤；不把恶魂改成无条件跨高度索敌。
+- 不把首次索敌的垂直过滤改成 `>16` 或无条件跨高度；关闭 `enableGhast` 时必须回退原版 `<=4` 行为。
 - 不新增近战、门行为、目标、警报或目标传播；不分配角色、队伍、侧翼、共享目标；不使用 Boids/Retreat。
 - 不允许 Brain 停掉或提前重置 `GhastShootFireballGoal`；不复制火球生成。
 - 不创建/晋升首领；不修改 `Raid`、事件或掉落。
@@ -128,7 +128,7 @@
 | 飞行移动 | `GhastMoveControl`/`travelFlying`，`RandomFloatAroundGoal` 设 wanted | Brain/`GhastFlightDriver` 设置 wanted；原版 MoveControl 执行 | 飞行速度、碰撞与无摔落伤害一致；无目标恢复随机漂浮 |
 | 朝向 | `GhastLookGoal` → `faceMovementDirection` | `GhastLookDriver` 等价复现 | 朝向随速度变化；火球生成位置不变 |
 | 火球 | `GhastShootFireballGoal`（无 Flag） | 原样运行 | 64 格/视线、10/20 tick、-40、威力、反射一致 |
-| 目标 | `NearestAttackableTargetGoal<Player>`，y 差 ≤4 | 保留 | 目标规则、无警报、无传播 |
+| 目标 | `NearestAttackableTargetGoal<Player>`，y 差 ≤4 | `GhastTargetingMixin` 在 `enableGhast=true` 时放宽到 ≤16；关闭回退原版 | 目标仅玩家、无警报、无传播；10 格可锁定、>16 不锁定 |
 | 目标锁定/释放 | 有目标接管，无目标释放 | Brain/驱动清理 wanted 与旧移动意图 | 无目标随机漂浮恢复；无旧宿主残留 |
 | 火球反射/无敌 | `hurtServer`/`isInvulnerableTo` | 不改 | 1000 伤害与无敌判断一致 |
 | 角色/队伍 | 无 | 不启用 | 无角色、队伍、共享目标 |
@@ -139,7 +139,7 @@
 | --- | --- | --- |
 | 生命 / 飞行速度 / follow range | 10 / 0.06 / 100 | 不改 |
 | 蓄力音效 / 发射 / 冷却 | 10 / 20 / -40 tick | 不改 |
-| 蓄力范围 / 目标 y 差 | 64 格 / ≤4 | 不改 |
+| 蓄力范围 / 目标 y 差 | 64 格 / ≤4（`enableGhast=true` 时 ≤16） | 蓄力范围不改；垂直过滤按开关切换 |
 | 随机浮空 | ±16 格、最多 64 次尝试、受 home 限制 | 无目标时原版 |
 | 火球爆炸威力 | 默认 1，NBT 可覆盖 | 不改 |
 | 朝向 | `faceMovementDirection` | 由 `GhastLookDriver` 保留 |
@@ -151,7 +151,7 @@
 - `ExplosionPower` 默认 1、NBT 覆盖有效；`LargeFireball` 生成位置、方向、爆炸、点燃与音效一致；反射火球 1000 伤害、普通无敌判断一致。
 - 飞行移动保持 `GhastMoveControl`/`travelFlying` 的速度、碰撞、无摔落伤害与不可攀爬；无目标时随机浮空恢复。
 - 朝向保持 `faceMovementDirection`；`GhastShootFireballGoal` 不被 Brain 停掉、不出现提前/重复发射。
-- 首次索敌时目标 y 差 >4 不锁定；锁定后高度变化不会仅因 y 差失败；丢失视线导致目标中断后，重新索敌仍受 ≤4 限制；无 `HurtByTargetGoal`、无同类警报、无近战、无门行为。
+- 首次索敌时 `enableGhast=true` 下 y 差 10 格可锁定、22 格不锁定；关闭时回退原版 >4 不锁定；锁定后高度变化不会仅因 y 差失败；丢失视线导致目标中断后，重新索敌仍受当前过滤限制；无 `HurtByTargetGoal`、无同类警报、无近战、无门行为。
 - 释放/死亡/骑乘/离开细节层无旧路径、旧 wanted 或旧目标残留；不出现角色、队伍、共享目标或目标传播。
 
 ## 9. 参考

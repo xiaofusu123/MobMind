@@ -110,11 +110,12 @@
 - 原生 Brain 移动叠加现已默认开启；自动化门控与边界测试通过，但逐档案游戏内原版对照仍需继续记录。
 - 本轮记录仅覆盖末地与下界；后续已推进主世界僵尸类、骷髅类、刌民、其余主世界种族、组合怪物与袭击/巡逻/试炼刷怪笼事件（见各实现记录）。
 
-## 8. 游戏内测试反馈（2026-12-18）
+## 8. 游戏内测试反馈（2026-12-18，2026-12-19 更新）
 
 | 项目 | 内容 |
 | --- | --- |
 | 反馈 | 恶魂在目标与自身高度差较大时难以索敌，表现为“得要同一水平面才能索到敌”。 |
 | 源码核对 | 1.21.11 的 `Ghast.registerGoals()` 中，`targetSelector` 只有 `NearestAttackableTargetGoal<Player>`，过滤条件为 `Math.abs(target.getY() - this.getY()) <= 4.0`。该条件在首次索敌时生效；`TargetGoal.canContinueToUse()` 之后不再检查 y 差，但目标丢失后重新索敌仍受 ≤4 格限制。 |
-| 代码核对 | `src` 中没有修改 `targetSelector`；`setTarget` 只用于末影人的目标快照恢复。`GhastProfile` 只在已有目标后接管飞行与朝向，不参与索敌。 |
-| 处理 | 属于原版行为，不是 MobMind 接管导致的回归；用户确认保持原版，**不改动代码**。索敌边界已写入 [恶魂方案](../plans/nether/ghast.md) 的 2.2、4、5、8 节。 |
+| 代码核对 | 原版 `Ghast.registerGoals()` 中 `targetSelector` 只有 `NearestAttackableTargetGoal<Player>`，过滤条件为 `Math.abs(target.getY() - this.getY()) <= 4.0`。该条件在首次索敌时生效；`TargetGoal.canContinueToUse()` 之后不再检查 y 差，但目标丢失后重新索敌仍受过滤限制。 |
+| 处理 | 2026-12-19 按用户要求放宽：`GhastTargetingMixin` 在 `Ghast.registerGoals()` 末尾以相同构造参数重建该目标 Goal，`enableGhast=true` 时垂直过滤改为 `<= 16.0`，`enableGhast=false` 时仍为 `<= 4.0`。`GhastFlightDriver` 的 4 格高度差仍只用于决定是否请求调整高度，不是索敌过滤。GameTest `ghast_flight_driver` 增加垂直差 10 格可锁定、22 格不可锁定断言。索敌边界已写入 [恶魂方案](../plans/nether/ghast.md) 的 2.2、4、5、8 节。 |
+| 复测 | 用户于 2026-12-19 复测确认当前实现无问题。 |

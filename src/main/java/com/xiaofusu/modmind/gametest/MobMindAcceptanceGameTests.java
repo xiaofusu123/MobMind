@@ -48,6 +48,10 @@ import com.xiaofusu.modmind.ai.profile.EndermanProfile;
 import com.xiaofusu.modmind.ai.profile.SpiderProfile;
 import com.xiaofusu.modmind.ai.role.RaidRoleKind;
 import com.xiaofusu.modmind.ai.role.RaidRoleService;
+import com.xiaofusu.modmind.boss.BossEnhancement;
+import com.xiaofusu.modmind.boss.BossRules;
+import com.xiaofusu.modmind.boss.DragonChoreographer;
+import com.xiaofusu.modmind.boss.WitherChoreographer;
 import com.xiaofusu.modmind.composite.CompositeControl;
 import com.xiaofusu.modmind.nativeai.NativeBrainContext;
 import com.xiaofusu.modmind.nativeai.NativeBrainManager;
@@ -69,10 +73,12 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -82,6 +88,11 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.boss.enderdragon.phases.DragonStrafePlayerPhase;
+import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase;
+import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhaseManager;
+import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.animal.nautilus.ZombieNautilus;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -175,6 +186,8 @@ public final class MobMindAcceptanceGameTests {
     private static final int WITCH_FOLLOW_Y = 80;
     private static final int LONG_CHASE_Y = 120;
     private static final int RAID_APPROACH_Y = 200;
+    private static final int BOSS_Y = 300;
+    private static final int DRAGON_BOSS_Y = 340;
 
     private MobMindAcceptanceGameTests() {
     }
@@ -230,6 +243,10 @@ public final class MobMindAcceptanceGameTests {
         registerTest(event, data, "ghast_flight_driver", MobMindAcceptanceGameTests::ghastFlightDriver);
         registerTest(event, data, "composite_ravager_rider_moves",
                 MobMindAcceptanceGameTests::compositeRavagerRiderMoves);
+        registerTest(event, data, "boss_enhancement_and_wither",
+                MobMindAcceptanceGameTests::bossEnhancementAndWither);
+        registerTest(event, data, "dragon_boss_choreography",
+                MobMindAcceptanceGameTests::dragonBossChoreography);
     }
 
     private static void registerTest(
@@ -2611,6 +2628,39 @@ public final class MobMindAcceptanceGameTests {
         helper.assertTrue(
                 ghast.getMoveControl().hasWanted(),
                 "A target beyond 64 blocks must request flight");
+
+        // MobMind widens the Ghast's vertical target filter from 4 to 16
+        // blocks while the Ghast profile is enabled. Keep the test follow
+        // range small so players from other concurrent tests cannot be picked.
+        ServerPlayer player = spawnPlayer(helper, baseY, 8.5D, 13.0D, 0.5D);
+        player.getAbilities().invulnerable = false;
+        Ghast nearGhast = helper.spawn(EntityType.GHAST, at(baseY, 0.5D, 3.0D, 0.5D), null);
+        nearGhast.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(25.0D);
+        nearGhast.setNoAi(true);
+        optOutOfActivation(helper, nearGhast);
+        nearGhast.getSensing().tick();
+        for (int attempt = 0; attempt < 100 && nearGhast.getTarget() == null; attempt++) {
+            nearGhast.targetSelector.tick();
+        }
+        helper.assertTrue(
+                nearGhast.getTarget() == player,
+                "A player 10 blocks above the Ghast must be targeted with the widened 16 block filter");
+        nearGhast.discard();
+
+        movePlayer(helper, player, baseY, 8.5D, 25.0D, 0.5D);
+        Ghast farGhast = helper.spawn(EntityType.GHAST, at(baseY, 0.5D, 3.0D, 0.5D), null);
+        farGhast.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(25.0D);
+        farGhast.setNoAi(true);
+        optOutOfActivation(helper, farGhast);
+        farGhast.getSensing().tick();
+        for (int attempt = 0; attempt < 100; attempt++) {
+            farGhast.targetSelector.tick();
+        }
+        helper.assertTrue(
+                farGhast.getTarget() == null,
+                "A player 22 blocks above the Ghast must remain outside the widened 16 block filter");
+        farGhast.discard();
+        removePlayer(helper, player);
         helper.succeed();
     }
 
@@ -2685,6 +2735,528 @@ public final class MobMindAcceptanceGameTests {
                     helper.assertTrue(rider.getVehicle() == ravager, "The rider must remain mounted");
                 })
                 .thenSucceed();
+    }
+
+    private static void bossEnhancementAndWither(GameTestHelper helper) {
+        int baseY = BOSS_Y;
+        var rules = helper.getLevel().getGameRules();
+        helper.assertTrue(
+                BossRules.BOSS_ENHANCEMENT != null
+                        && BossRules.WITHER_MAX_HEALTH != null
+                        && BossRules.ENDER_DRAGON_MAX_HEALTH != null,
+                "The D-32 game rules must be registered");
+        boolean previousEnhance = rules.get(BossRules.BOSS_ENHANCEMENT);
+        int previousWitherHealth = rules.get(BossRules.WITHER_MAX_HEALTH);
+        int previousDragonHealth = rules.get(BossRules.ENDER_DRAGON_MAX_HEALTH);
+        boolean previousWitherAi = MobMindConfig.ENABLE_WITHER_BOSS_AI.getAsBoolean();
+        WitherBoss wither = null;
+        EnderDragon dragon = null;
+        // The GameTest world persists between runs; clear the obstruction
+        // fixture from any interrupted earlier run before the line-of-sight
+        // scan is exercised.
+        clearWitherObstruction(helper, baseY);
+        try {
+            rules.set(BossRules.BOSS_ENHANCEMENT, false, helper.getLevel().getServer());
+            MobMindConfig.ENABLE_WITHER_BOSS_AI.set(true);
+            rules.set(BossRules.WITHER_MAX_HEALTH, 700, helper.getLevel().getServer());
+            rules.set(BossRules.ENDER_DRAGON_MAX_HEALTH, 900, helper.getLevel().getServer());
+
+            wither = helper.spawn(
+                    EntityType.WITHER,
+                    at(baseY, 0.5D, 3.0D, 0.5D),
+                    EntitySpawnReason.COMMAND);
+            wither.setNoAi(true);
+            BossEnhancement.ensureApplied(wither);
+            helper.assertTrue(
+                    wither.getAttributeValue(Attributes.MAX_HEALTH) == 300.0D,
+                    "D-32 disabled must keep the vanilla wither max health 300");
+            rules.set(BossRules.BOSS_ENHANCEMENT, true, helper.getLevel().getServer());
+            BossEnhancement.ensureApplied(wither);
+            helper.assertTrue(
+                    Math.abs(wither.getAttributeValue(Attributes.MAX_HEALTH) - 700.0D) < 1.0E-6D,
+                    "D-32 enabled must set the configured wither max health base to 700");
+            helper.assertTrue(
+                    wither.getHealth() == 700.0F,
+                    "D-32 enabled must move a full wither to its new full health");
+            wither.setHealth(123.0F);
+            rules.set(BossRules.WITHER_MAX_HEALTH, 800, helper.getLevel().getServer());
+            BossEnhancement.ensureApplied(wither);
+            helper.assertTrue(
+                    Math.abs(wither.getAttributeValue(Attributes.MAX_HEALTH) - 800.0D) < 1.0E-6D
+                            && wither.getHealth() == 123.0F,
+                    "D-32 must not heal or rescale a damaged existing wither");
+            rules.set(BossRules.WITHER_MAX_HEALTH, 700, helper.getLevel().getServer());
+            BossEnhancement.ensureApplied(wither);
+            wither.setHealth(wither.getMaxHealth());
+
+            WitherBoss freshWither = helper.spawn(
+                    EntityType.WITHER,
+                    at(baseY, -10.0D, 3.0D, 0.5D),
+                    EntitySpawnReason.COMMAND);
+            freshWither.setNoAi(true);
+            helper.assertTrue(
+                    Math.abs(freshWither.getAttributeValue(Attributes.MAX_HEALTH) - 700.0D) < 1.0E-6D
+                            && freshWither.getHealth() == 700.0F,
+                    "D-32 must start a newly spawned wither at its full configured health");
+            freshWither.discard();
+
+            dragon = helper.spawn(
+                    EntityType.ENDER_DRAGON,
+                    at(baseY, 20.0D, 10.0D, 0.5D),
+                    EntitySpawnReason.COMMAND);
+            dragon.setNoAi(true);
+            helper.assertTrue(
+                    Math.abs(dragon.getAttributeValue(Attributes.MAX_HEALTH) - 900.0D) < 1.0E-6D,
+                    "D-32 enabled must set the configured dragon max health base to 900 on join");
+            helper.assertTrue(
+                    dragon.getHealth() == 900.0F,
+                    "D-32 must start a newly spawned dragon at its full configured health");
+            rules.set(BossRules.BOSS_ENHANCEMENT, false, helper.getLevel().getServer());
+            BossEnhancement.ensureApplied(dragon);
+            helper.assertTrue(
+                    dragon.getAttributeValue(Attributes.MAX_HEALTH) == 200.0D,
+                    "D-32 disabled must restore the vanilla dragon max health 200");
+            helper.assertTrue(
+                    dragon.getHealth() == 200.0F,
+                    "D-32 restoring the vanilla max must clamp the dragon's current health");
+
+            ArmorStand first = helper.spawn(
+                    EntityType.ARMOR_STAND,
+                    at(baseY, 0.5D, 3.0D, 5.5D),
+                    EntitySpawnReason.COMMAND);
+            ArmorStand second = helper.spawn(
+                    EntityType.ARMOR_STAND,
+                    at(baseY, 2.5D, 3.0D, 5.5D),
+                    EntitySpawnReason.COMMAND);
+            ArmorStand third = helper.spawn(
+                    EntityType.ARMOR_STAND,
+                    at(baseY, -1.5D, 3.0D, 5.5D),
+                    EntitySpawnReason.COMMAND);
+
+            WitherChoreographer.clearState(wither);
+            wither.setTarget(first);
+            wither.setAlternativeTarget(1, 0);
+            wither.setAlternativeTarget(2, second.getId());
+            List<LivingEntity> preferred = WitherChoreographer.filterSideCandidates(
+                    wither, 1, List.of(first, second, third));
+            helper.assertTrue(
+                    preferred.size() == 1 && preferred.get(0) == third,
+                    "D-31 side-head spread must avoid both the other side head and the main target");
+            List<LivingEntity> fallback = WitherChoreographer.filterSideCandidates(
+                    wither, 1, List.of(first, second));
+            helper.assertTrue(
+                    fallback.size() == 1 && fallback.get(0) == first,
+                    "D-31 side-head spread must fall back to avoiding the other side head");
+
+            WitherChoreographer.clearState(wither);
+            wither.setTarget(first);
+            wither.setAlternativeTarget(1, second.getId());
+            wither.setAlternativeTarget(2, third.getId());
+            int tick = wither.tickCount;
+            WitherChoreographer.onMainHeadFired(wither, first, tick, 0, tick + 2, tick + 8);
+            helper.assertTrue(
+                    WitherChoreographer.isComboActive(wither, tick),
+                    "D-31 focus window must open when both side heads are due inside the window");
+            helper.assertTrue(
+                    wither.getAlternativeTarget(1) == first.getId()
+                            && wither.getAlternativeTarget(2) == first.getId(),
+                    "D-31 focus window must temporarily focus both side heads on the main target");
+            WitherChoreographer.onSideHeadFired(wither, 0);
+            WitherChoreographer.onSideHeadFired(wither, 1);
+            helper.assertTrue(
+                    wither.getAlternativeTarget(1) == second.getId()
+                            && wither.getAlternativeTarget(2) == third.getId(),
+                    "D-31 side-head focus must restore the pre-window targets after firing");
+            WitherChoreographer.onServerAiEnd(wither, tick + 11, 0);
+            helper.assertFalse(
+                    WitherChoreographer.isComboActive(wither, tick + 11),
+                    "D-31 focus window must end after the alignment window");
+
+            WitherChoreographer.clearState(wither);
+            wither.setAlternativeTarget(1, 0);
+            wither.setAlternativeTarget(2, 0);
+            int lateTick = wither.tickCount;
+            WitherChoreographer.onMainHeadFired(wither, first, lateTick, 0, lateTick + 20, lateTick + 2);
+            helper.assertFalse(
+                    WitherChoreographer.isComboActive(wither, lateTick),
+                    "D-31 must not open a focus window when either side head is outside the window");
+
+            WitherChoreographer.onSuccessfulHurt(wither);
+            helper.assertTrue(
+                    WitherChoreographer.isHurtResponsePending(wither),
+                    "D-31 must remember one hurt response for the next qualified focus");
+            WitherChoreographer.onMainHeadFired(
+                    wither, first, lateTick, 0, lateTick + 1, lateTick + 1);
+            helper.assertTrue(
+                    WitherChoreographer.isComboActive(wither, lateTick),
+                    "D-31 hurt response must still use the legal main target");
+            helper.assertFalse(
+                    WitherChoreographer.isHurtResponsePending(wither),
+                    "D-31 hurt response must be consumed by the next qualified focus");
+            WitherChoreographer.clearState(wither);
+
+            // Exercise the real customServerAiStep scan so the mixin local
+            // (the side-head index) and the preference filter are covered.
+            // Vanilla's wither_friends tag contains #undead, and ArmorStand's
+            // attackable() is false, so use attackable non-undead targets.
+            var pigOne = helper.spawn(
+                    EntityType.PIG,
+                    at(baseY, -2.5D, 3.0D, 9.0D),
+                    EntitySpawnReason.COMMAND);
+            var pigTwo = helper.spawn(
+                    EntityType.PIG,
+                    at(baseY, 0.5D, 3.0D, 9.0D),
+                    EntitySpawnReason.COMMAND);
+            var pigThree = helper.spawn(
+                    EntityType.PIG,
+                    at(baseY, 3.5D, 3.0D, 9.0D),
+                    EntitySpawnReason.COMMAND);
+            var pigFour = helper.spawn(
+                    EntityType.PIG,
+                    at(baseY, 6.5D, 3.0D, 9.0D),
+                    EntitySpawnReason.COMMAND);
+            pigOne.setNoAi(true);
+            pigTwo.setNoAi(true);
+            pigThree.setNoAi(true);
+            pigFour.setNoAi(true);
+            wither.targetSelector.removeAllGoals(goal -> true);
+            wither.setTarget(pigOne);
+            wither.setAlternativeTarget(1, 0);
+            wither.setAlternativeTarget(2, 0);
+            wither.setNoAi(false);
+            wither.tick();
+            wither.setNoAi(true);
+            int sideOne = wither.getAlternativeTarget(1);
+            int sideTwo = wither.getAlternativeTarget(2);
+            helper.assertTrue(
+                    sideOne > 0 && sideOne != pigOne.getId()
+                            && sideTwo > 0 && sideTwo != pigOne.getId(),
+                    "D-31 side heads must not both duplicate the main target on a real vanilla scan");
+            helper.assertTrue(
+                    sideOne != sideTwo,
+                    "D-31 side heads must spread across the remaining legal targets");
+            pigOne.discard();
+            pigTwo.discard();
+            pigThree.discard();
+            pigFour.discard();
+            WitherChoreographer.clearState(wither);
+
+            for (int x = -2; x <= 2; x++) {
+                for (int y = 1; y <= 6; y++) {
+                    helper.setBlock(new BlockPos(x, baseY + y, 3), Blocks.STONE);
+                }
+            }
+            wither.setTarget(first);
+            helper.assertFalse(
+                    wither.hasLineOfSight(first),
+                    "The D-31 obstruction fixture must block the wither's line of sight");
+            WitherChoreographer.prepareBreakAim(wither, 20, 0);
+            helper.assertTrue(
+                    WitherChoreographer.breakAim(wither) != null,
+                    "D-31 obstruction approach must aim at a breakable block while the vanilla window is active");
+            WitherChoreographer.prepareBreakAim(wither, 0, 0);
+            helper.assertTrue(
+                    WitherChoreographer.breakAim(wither) == null,
+                    "D-31 obstruction approach must be inactive without a real hurt break window");
+        } finally {
+            if (wither != null) {
+                WitherChoreographer.clearState(wither);
+                wither.discard();
+            }
+            if (dragon != null) {
+                DragonChoreographer.clearState(dragon);
+                dragon.discard();
+            }
+            clearWitherObstruction(helper, baseY);
+            rules.set(BossRules.BOSS_ENHANCEMENT, previousEnhance, helper.getLevel().getServer());
+            rules.set(BossRules.WITHER_MAX_HEALTH, previousWitherHealth, helper.getLevel().getServer());
+            rules.set(BossRules.ENDER_DRAGON_MAX_HEALTH, previousDragonHealth, helper.getLevel().getServer());
+            MobMindConfig.ENABLE_WITHER_BOSS_AI.set(previousWitherAi);
+        }
+        helper.succeed();
+    }
+
+    private static void clearWitherObstruction(GameTestHelper helper, int baseY) {
+        for (int x = -2; x <= 2; x++) {
+            for (int y = 1; y <= 6; y++) {
+                helper.setBlock(new BlockPos(x, baseY + y, 3), Blocks.AIR);
+            }
+        }
+    }
+
+    private static void dragonBossChoreography(GameTestHelper helper) {
+        int baseY = DRAGON_BOSS_Y;
+        fillFloor(helper, baseY, -2, 12, -2, 6);
+        boolean previousDragonAi = MobMindConfig.ENABLE_ENDER_DRAGON_BOSS_AI.getAsBoolean();
+        EnderDragon dragon = null;
+        ServerPlayer firstPlayer = null;
+        ServerPlayer secondPlayer = null;
+        try {
+            MobMindConfig.ENABLE_ENDER_DRAGON_BOSS_AI.set(true);
+            dragon = helper.spawn(
+                    EntityType.ENDER_DRAGON,
+                    at(baseY, 0.5D, 10.0D, 0.5D),
+                    EntitySpawnReason.COMMAND);
+            dragon.setNoAi(true);
+            firstPlayer = spawnPlayer(helper, baseY, 5.0D, 10.0D, 0.5D);
+            secondPlayer = spawnPlayer(helper, baseY, 5.0D, 10.0D, 3.5D);
+            // The GameTest mock player reports CREATIVE; clear only the ability
+            // flag so the vanilla target legality test sees a normal legal player.
+            firstPlayer.getAbilities().invulnerable = false;
+            secondPlayer.getAbilities().invulnerable = false;
+
+            DragonChoreographer.clearState(dragon);
+            LivingEntity chosen = DragonChoreographer.preferredMainTarget(dragon, firstPlayer);
+            helper.assertTrue(
+                    chosen == firstPlayer || chosen == secondPlayer,
+                    "D-30 main target must be one of the legal players");
+            DragonChoreographer.onDragonHurt(
+                    dragon, dragon.damageSources().playerAttack(firstPlayer));
+            helper.assertTrue(
+                    DragonChoreographer.isHurtPending(dragon),
+                    "D-30 must remember a player hurt for the next target selection");
+            LivingEntity hurtChoice = DragonChoreographer.preferredMainTarget(dragon, secondPlayer);
+            helper.assertTrue(
+                    hurtChoice == firstPlayer,
+                    "D-30 hurt response must prefer the attacking legal player");
+            helper.assertFalse(
+                    DragonChoreographer.isHurtPending(dragon),
+                    "D-30 hurt response must be consumed by the next target selection");
+
+            EnderDragonPhaseManager manager = dragon.getPhaseManager();
+            manager.setPhase(EnderDragonPhase.HOLDING_PATTERN);
+            DragonChoreographer.clearState(dragon);
+            manager.setPhase(EnderDragonPhase.STRAFE_PLAYER);
+            DragonStrafePlayerPhase strafe =
+                    manager.getPhase(EnderDragonPhase.STRAFE_PLAYER);
+            strafe.setTarget(firstPlayer);
+            helper.assertTrue(
+                    DragonChoreographer.isWindowActive(dragon),
+                    "D-30 entering the vanilla strafe opportunity must start a window");
+            helper.assertTrue(
+                    DragonChoreographer.currentRecipe(dragon)
+                            == DragonChoreographer.Recipe.STRAFE_WINDOW,
+                    "D-30 first recipe in rotation must be the multi-shot strafe window");
+            int realStrafTicks = 0;
+            while (DragonChoreographer.shotsFired(dragon) == 0 && realStrafTicks < 20) {
+                int realTargetId = DragonChoreographer.currentTargetId(dragon);
+                Entity realTarget = dragon.level().getEntity(realTargetId);
+                if (realTarget instanceof LivingEntity living) {
+                    faceDragonAt(dragon, living);
+                }
+                strafe.doServerTick(helper.getLevel());
+                realStrafTicks++;
+            }
+            helper.assertTrue(
+                    DragonChoreographer.shotsFired(dragon) >= 1
+                            && manager.getCurrentPhase().getPhase() == EnderDragonPhase.STRAFE_PLAYER,
+                    "D-30 a real vanilla strafe tick must fire through the post-shot hook and keep the phase");
+            int calls = 0;
+            while (DragonChoreographer.isWindowActive(dragon) && calls < 5) {
+                int targetId = DragonChoreographer.currentTargetId(dragon);
+                Entity entity = dragon.level().getEntity(targetId);
+                helper.assertTrue(
+                        entity instanceof LivingEntity,
+                        "D-30 window target must remain a live entity");
+                boolean original = DragonChoreographer.handleStrafeFire(
+                        dragon,
+                        strafe,
+                        (LivingEntity) entity,
+                        manager,
+                        dragon.tickCount);
+                calls++;
+                if (original) {
+                    break;
+                }
+            }
+            helper.assertTrue(
+                    calls <= DragonChoreographer.MAX_WINDOW_SHOTS,
+                    "D-30 must never fire more than three shots in one window");
+            helper.assertFalse(
+                    DragonChoreographer.isWindowActive(dragon),
+                    "D-30 strafe window must end at its cap");
+            manager.setPhase(EnderDragonPhase.HOLDING_PATTERN);
+
+            DragonChoreographer.onHoldingOpportunity(dragon, dragon.tickCount);
+            helper.assertTrue(
+                    DragonChoreographer.currentRecipe(dragon)
+                            == DragonChoreographer.Recipe.OVERFLIGHT,
+                    "D-30 completed holding opportunity must advance to overflight breath");
+            helper.assertTrue(
+                    manager.getCurrentPhase().getPhase() == EnderDragonPhase.STRAFE_PLAYER,
+                    "D-30 proactive recipe B must reuse the vanilla strafe phase");
+            int targetId = DragonChoreographer.currentTargetId(dragon);
+            Entity overflightTarget = dragon.level().getEntity(targetId);
+            boolean overflightOriginal = DragonChoreographer.handleStrafeFire(
+                    dragon,
+                    strafe,
+                    (LivingEntity) overflightTarget,
+                    manager,
+                    dragon.tickCount);
+            helper.assertFalse(
+                    overflightOriginal,
+                    "D-30 overflight must stay in the vanilla strafe phase after its opening fireball");
+            helper.assertTrue(
+                    DragonChoreographer.isWindowActive(dragon),
+                    "D-30 overflight must remain an active recipe");
+            helper.assertTrue(
+                    DragonChoreographer.flyTargetOverride(dragon) != null,
+                    "D-30 overflight must expose a legal vanilla-flight waypoint");
+            int overflightTick = dragon.tickCount;
+            EnderDragon cloudOwner = dragon;
+            // The test drives the choreography without a live dragon AI tick,
+            // so refresh the head part position for the cloud drop search.
+            dragon.head.setPos(dragon.getX(), dragon.getY() + 6.0D, dragon.getZ());
+            helper.assertTrue(
+                    DragonChoreographer.shouldHandleStrafeTick(
+                            dragon,
+                            helper.getLevel(),
+                            (LivingEntity) overflightTarget,
+                            overflightTick),
+                    "D-30 overflight tick must be handled by the choreography");
+            helper.assertTrue(
+                    DragonChoreographer.overflightCloudsSpawned(dragon) == 1,
+                    "D-30 must spawn the first breath cloud within 8 horizontal blocks");
+            long firstClouds = helper.getLevel()
+                    .getEntitiesOfClass(
+                            AreaEffectCloud.class,
+                            overflightTarget.getBoundingBox().inflate(16.0D))
+                    .stream()
+                    .filter(cloud -> {
+                        if (cloud.getOwner() != cloudOwner) {
+                            return false;
+                        }
+                        double dx = cloud.getX() - overflightTarget.getX();
+                        double dz = cloud.getZ() - overflightTarget.getZ();
+                        return dx * dx + dz * dz <= 25.0D;
+                    })
+                    .count();
+            helper.assertTrue(
+                    firstClouds == 1L,
+                    "D-30 first breath cloud must drop at the target horizontal position");
+            Vec3 passDelta = new Vec3(
+                    overflightTarget.getX() - dragon.getX(),
+                    0.0D,
+                    overflightTarget.getZ() - dragon.getZ());
+            Vec3 passDirection = passDelta.lengthSqr() > 1.0E-4D
+                    ? passDelta.normalize()
+                    : new Vec3(0.0D, 0.0D, 1.0D);
+            dragon.setPos(
+                    overflightTarget.getX() + passDirection.x * 2.0D,
+                    dragon.getY(),
+                    overflightTarget.getZ() + passDirection.z * 2.0D);
+            helper.assertTrue(
+                    DragonChoreographer.shouldHandleStrafeTick(
+                            dragon,
+                            helper.getLevel(),
+                            (LivingEntity) overflightTarget,
+                            overflightTick + 10),
+                    "D-30 overflight tick after passing the target must be handled");
+            helper.assertTrue(
+                    DragonChoreographer.overflightCloudsSpawned(dragon) == 2,
+                    "D-30 must spawn the second breath cloud after passing the target");
+            long bothClouds = helper.getLevel()
+                    .getEntitiesOfClass(
+                            AreaEffectCloud.class,
+                            overflightTarget.getBoundingBox().inflate(16.0D))
+                    .stream()
+                    .filter(cloud -> {
+                        if (cloud.getOwner() != cloudOwner) {
+                            return false;
+                        }
+                        double dx = cloud.getX() - overflightTarget.getX();
+                        double dz = cloud.getZ() - overflightTarget.getZ();
+                        return dx * dx + dz * dz <= 25.0D;
+                    })
+                    .count();
+            helper.assertTrue(
+                    bothClouds == 2L,
+                    "D-30 both breath clouds must drop at the target horizontal position");
+            long droppedClouds = helper.getLevel()
+                    .getEntitiesOfClass(
+                            AreaEffectCloud.class,
+                            overflightTarget.getBoundingBox().inflate(16.0D))
+                    .stream()
+                    .filter(cloud -> cloud.getOwner() == cloudOwner)
+                    .filter(cloud -> cloud.getY() < overflightTarget.getY() - 5.0D)
+                    .count();
+            helper.assertTrue(
+                    droppedClouds == 2L,
+                    "D-30 breath clouds must drop to the ground while the dragon is 10 blocks above the target");
+            manager.setPhase(EnderDragonPhase.HOLDING_PATTERN);
+
+            DragonChoreographer.onHoldingOpportunity(dragon, dragon.tickCount);
+            helper.assertTrue(
+                    DragonChoreographer.currentRecipe(dragon)
+                            == DragonChoreographer.Recipe.FIREBALL_CHARGE,
+                    "D-30 completed holding opportunity must advance to fireball-then-charge");
+            targetId = DragonChoreographer.currentTargetId(dragon);
+            Entity chargeTarget = dragon.level().getEntity(targetId);
+            boolean chargeOriginal = DragonChoreographer.handleStrafeFire(
+                    dragon,
+                    strafe,
+                    (LivingEntity) chargeTarget,
+                    manager,
+                    dragon.tickCount);
+            helper.assertFalse(
+                    chargeOriginal,
+                    "D-30 fireball-then-charge must replace the post-shot holding transition");
+            helper.assertTrue(
+                    manager.getCurrentPhase().getPhase() == EnderDragonPhase.CHARGING_PLAYER,
+                    "D-30 fireball-then-charge must enter the vanilla charging phase");
+            helper.assertFalse(
+                    DragonChoreographer.isWindowActive(dragon),
+                    "D-30 recipe state must clear when charging starts");
+            manager.setPhase(EnderDragonPhase.HOLDING_PATTERN);
+
+            DragonChoreographer.onHoldingOpportunity(dragon, dragon.tickCount);
+            helper.assertTrue(
+                    DragonChoreographer.currentRecipe(dragon)
+                            == DragonChoreographer.Recipe.SWEEP,
+                    "D-30 completed holding opportunity must advance to wing sweep");
+            helper.assertTrue(
+                    DragonChoreographer.flyTargetOverride(dragon) != null,
+                    "D-30 wing sweep must expose a legal vanilla-flight waypoint");
+            manager.setPhase(EnderDragonPhase.HOLDING_PATTERN);
+
+            manager.setPhase(EnderDragonPhase.STRAFE_PLAYER);
+            strafe.setTarget(firstPlayer);
+            helper.assertTrue(
+                    DragonChoreographer.isWindowActive(dragon),
+                    "D-30 must allow a new window after the holding cycle resets");
+            MobMindConfig.ENABLE_ENDER_DRAGON_BOSS_AI.set(false);
+            boolean handled = DragonChoreographer.shouldHandleStrafeTick(
+                    dragon, helper.getLevel(), null, dragon.tickCount);
+            helper.assertTrue(
+                    handled,
+                    "D-30 disabling mid-window must stop the active window immediately");
+            helper.assertFalse(
+                    DragonChoreographer.isWindowActive(dragon),
+                    "D-30 disabling must clear the transient recipe");
+            helper.assertTrue(
+                    manager.getCurrentPhase().getPhase() == EnderDragonPhase.HOLDING_PATTERN,
+                    "D-30 disabled window must return to vanilla holding");
+        } finally {
+            if (dragon != null) {
+                DragonChoreographer.clearState(dragon);
+                dragon.discard();
+            }
+            if (firstPlayer != null) {
+                removePlayer(helper, firstPlayer);
+            }
+            if (secondPlayer != null) {
+                removePlayer(helper, secondPlayer);
+            }
+            MobMindConfig.ENABLE_ENDER_DRAGON_BOSS_AI.set(previousDragonAi);
+        }
+        helper.succeed();
+    }
+
+    private static void faceDragonAt(EnderDragon dragon, LivingEntity target) {
+        double dx = target.getX() - dragon.getX();
+        double dz = target.getZ() - dragon.getZ();
+        dragon.setYRot((float) (Math.atan2(dx, -dz) * 180.0D / Math.PI));
+        dragon.setYHeadRot(dragon.getYRot());
     }
 
     private static void applyTrialMembers(

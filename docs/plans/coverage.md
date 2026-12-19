@@ -11,7 +11,7 @@
 
 - 1.21.11 按 `Monster`/`Enemy` 继承链统计到具体敌对类 **41 个**。
 - **39 个非 Boss 敌对类**已有种族文档（变种在所属种族文档内）：部分做 AI 优化，部分保持原版。
-- **2 个 Boss（凋灵、末影龙）**也有专项文档，决定保持原版（不建立 Brain 档案或 Boss 适配器，不纳入团队/角色/首领关系层）。
+- **2 个 Boss（凋灵、末影龙）**也有专项文档，分别按 D-31、D-30 采用“原版构件编排”并已实现（两套 AI 默认开启，使用各自独立 Boss 编排层，不进入 Brain、团队、角色或首领关系层）；另有独立、默认关闭的 D-32“BOSS增强”世界游戏规则（默认 600/1000，只改上限，创建世界时可设置）。实现见 [Boss 实现记录](../implementation/boss.md)。
 - 原生 Brain 组（猪灵、疣猪兽、旋风人、监守者、嘎枝）有专项文档，通过独立 `NativeBrainAdapter` 保留原生 Brain；监守者/嘎枝只提供只读上下文。
 - 组合怪物（骑手 + 坐骑等）单列在 [composite/composite-mobs.md](composite/composite-mobs.md)，按已确认的原版 AI 缺陷做定向修复，其余保持原版；首轮实现与验证状态见[组合怪物实现记录](../implementation/composite-mobs.md)。
 - 幻术师加入袭击生成（通过 NeoForge 扩展 `Raid.RaiderType` 追加 `MOBMIND_ILLUSIONER`），并优化其移动/法术/弓 AI。
@@ -50,7 +50,7 @@
 | [piglin.md](nether/piglin.md) | `piglin`、`piglin_brute` | **原生 Brain** | NativeBrainAdapter：只读上下文 + 有界移动叠加 |
 | [hoglin.md](nether/hoglin.md) | `hoglin`、`zoglin` | **原生 Brain** | NativeBrainAdapter：只读上下文 + 有界移动叠加 |
 | [blaze.md](nether/blaze.md) | `blaze` | GoalSelector/悬浮 | 走位/站位优化；三连火球/近战/缓降/高度补偿保持原版 |
-| [ghast.md](nether/ghast.md) | `ghast` | GoalSelector/飞行 | 飞行走位/朝向优化；蓄力/爆炸/反射保持原版 |
+| [ghast.md](nether/ghast.md) | `ghast` | GoalSelector/飞行 | 飞行走位/朝向优化；`enableGhast` 开启时首次索敌垂直过滤 ±16（关闭回退 ±4）；蓄力/爆炸/反射保持原版 |
 
 ### 2.3 末地（`end/`）
 
@@ -64,8 +64,8 @@
 
 | 文档 | 包含实体 | AI 家族 | 优化结论 |
 | --- | --- | --- | --- |
-| [wither.md](boss/wither.md) | `wither` | GoalSelector + 实体回调 | 保持原版；三头目标、无敌阶段、方块破坏、回血与自定义飞行不接管 |
-| [ender-dragon.md](boss/ender-dragon.md) | `ender_dragon` | `EnderDragonPhaseManager` | 保持原版；阶段机、直接飞行物理、多部位与 `EndDragonFight` 不接管 |
+| [wither.md](boss/wither.md) | `wither` | GoalSelector + 实体回调 | 方案二“原版构件编排”已实现（AI 默认开启）：默认属性、三头参数与终局保留；含侧头分火、三头合击、受击反压与破障取线；D-32 游戏规则可把生命上限设为 600 |
+| [ender-dragon.md](boss/ender-dragon.md) | `ender_dragon` | `EnderDragonPhaseManager` | 方案二“原版构件编排”已实现（AI 默认开启）：默认属性、阶段 ID 与终局保留；含多目标多发连射、越顶吐息、火球接冲撞、掠翼与受击回应目标优先；D-32 游戏规则可把生命上限设为 1000 |
 
 ### 2.5 组合怪物（`composite/`）
 
@@ -103,7 +103,7 @@
 - 所属协同层级与可用上下文；
 - 机制、路径、性能与回退验收；
 - 原生 Brain 走独立适配器，不与 GoalSelector Brain 混用；
-- Boss（凋灵、末影龙）保持原版，不建立档案/适配器，不接管 Goal/Flag/阶段机；
+- 凋灵按 D-31、末影龙按 D-30 使用各自独立 Boss 原版构件编排层，不进入普通 Brain/团队/角色，不建立普通档案/适配器，不改阶段 id 和除 D-32 规定外的一切属性；D-32 默认关闭，开启时覆盖两者 `MAX_HEALTH` 并让新生成 Boss 以新上限满血开始（已受伤的已存在 Boss 不补满），不改变原版其他机制或 AI；
 - 组合怪物不合并为单一 Agent，普通档案在骑乘状态释放；组合修复仅修正已确认的原版 AI 缺陷。
 
 ## 6. 参考

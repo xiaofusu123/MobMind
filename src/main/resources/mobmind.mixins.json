@@ -7,7 +7,12 @@
     "BrainCompositeMixin",
     "CamelCompositeMixin",
     "ChargeAttackCompositeMixin",
+    "DragonHoldingPatternPhaseMixin",
+    "DragonStrafePlayerPhaseMixin",
     "EntityCompositeMixin",
+    "EnderDragonMixin",
+    "EnderDragonPhaseManagerMixin",
+    "GhastTargetingMixin",
     "LeapAtTargetGoalCompositeMixin",
     "LevelChunkPathVersionMixin",
     "MobServerAiStepMixin",
@@ -15,6 +20,7 @@
     "MoveControlCompositeMixin",
     "SpiderAttackGoalCompositeMixin",
     "TargetGoalCompositeMixin",
+    "WitherBossMixin",
     "WitchDrinkMixin"
   ],
   "injectors": {

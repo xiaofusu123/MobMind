@@ -173,6 +173,12 @@ public final class MobMindConfig {
             .comment("Maximum horizontal separation added to velocity per tick by the native-Brain overlay.")
             .defineInRange("nativeOverlayStrength", 0.02D, 0.0D, 0.1D);
 
+    public static final ModConfigSpec.BooleanValue ENABLE_WITHER_BOSS_AI = BUILDER
+            .comment("Enable the D-31 WitherBoss vanilla-component choreography (side-head spread, three-head focus window, hurt reaction and obstruction approach).")
+            .define("enableWitherBossAI", true);
+    public static final ModConfigSpec.BooleanValue ENABLE_ENDER_DRAGON_BOSS_AI = BUILDER
+            .comment("Enable the D-30 EnderDragon vanilla-component choreography (multi-shot strafe window, overflight breath, fireball-to-charge and sweep).")
+            .define("enableEnderDragonBossAI", true);
     static final ModConfigSpec SPEC = BUILDER.build();
 
     private MobMindConfig() {

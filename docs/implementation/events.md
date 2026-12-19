@@ -5,7 +5,7 @@
 | 范围 | 袭击、巡逻、试炼刷怪笼与不祥试炼的只读上下文；僵尸攻城与僵尸增援的既有边界 |
 | 基线 | Minecraft 1.21.11 / NeoForge 21.11.48 / Java 21 |
 | 设计依据 | [怪物 AI 架构](../architecture/mob-ai.md)、[袭击](../plans/events/raid.md)、[巡逻](../plans/events/patrol.md)、[试炼刷怪笼](../plans/events/trial-spawner.md)、[僵尸攻城](../plans/events/zombie-siege.md)、[僵尸增援](../plans/events/zombie-reinforcements.md) |
-| 状态 | 已编译、构建；开发专用服务器启动冒烟通过；GameTest 共注册 50 个 MobMind 用例（另有原版默认用例，共 51 个全部通过）；袭击小队/共享穿村/安全移动见 [raid-squad.md](raid-squad.md)，Layered/异步寻路见 [layered-pathfinding.md](layered-pathfinding.md)；游戏内逐事件对照待补 |
+| 状态 | 已编译、构建；开发专用服务器启动冒烟通过；GameTest 共注册 52 个 MobMind 用例（另有原版默认用例，共 53 个全部通过）；袭击小队/共享穿村/安全移动见 [raid-squad.md](raid-squad.md)，Layered/异步寻路见 [layered-pathfinding.md](layered-pathfinding.md)，Boss 见 [boss.md](boss.md)；游戏内逐事件对照待补 |
 
 ## 1. 代码边界
 
@@ -119,7 +119,7 @@
 - `.\gradlew compileJava --offline -I build/local-repo.init.gradle`：通过。
 - `.\gradlew build --offline -I build/local-repo.init.gradle`：通过，产物 `build/libs/mobmind-1.0.0.jar`。
 - 开发专用服务器启动：最终冒烟 `Done (4.071s)`；日志确认 `mobmind.mixins.json (11)`、`BlockEntityTrialSpawnerMixin` 与 `MobServerAiStepMixin` 的守卫注入被应用，无 Mixin/AT/Provider/MobMind 异常。
-- `runGameTestServer`：50 个 MobMind 用例（另有原版默认用例，共 51 个）通过，覆盖约束数学、巡逻/袭击 Provider epoch 与队长、试炼成员/47 格失效/多刷怪笼归属不明/移除、epoch 递增、Breeze 试炼上下文、原生叠加门控、试炼成员 Brain 激活、Enderman 不支持回退、硬约束速度/位置守卫、五种组合、袭击小队去共同目标/共享穿村、女巫跟随自饮与安全移动/目标进入，以及 Layered 异步路径/快照版本；新增用例位于独立测试环境 batch，既有 42 个用例保持注册。
+- `runGameTestServer`：52 个 MobMind 用例（另有原版默认用例，共 53 个）通过，覆盖约束数学、巡逻/袭击 Provider epoch 与队长、试炼成员/47 格失效/多刷怪笼归属不明/移除、epoch 递增、Breeze 试炼上下文、原生叠加门控、试炼成员 Brain 激活、Enderman 不支持回退、硬约束速度/位置守卫、五种组合、袭击小队去共同目标/共享穿村、女巫跟随自饮与安全移动/目标进入、Layered 异步路径/快照版本与 Boss 专项。
 
 尚未完成：
 

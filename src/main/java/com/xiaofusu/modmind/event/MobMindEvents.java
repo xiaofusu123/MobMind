@@ -8,6 +8,7 @@ import com.xiaofusu.modmind.ai.path.ChunkVersions;
 import com.xiaofusu.modmind.ai.path.LayeredPathService;
 import com.xiaofusu.modmind.ai.raid.RaidSquadService;
 import com.xiaofusu.modmind.ai.role.RaidRoleService;
+import com.xiaofusu.modmind.boss.BossEnhancement;
 import com.xiaofusu.modmind.composite.CompositeControl;
 import com.xiaofusu.modmind.nativeai.NativeBrainManager;
 
@@ -34,6 +35,7 @@ public final class MobMindEvents {
             CompositeControl.onMobJoin(level, mob);
             NativeBrainManager.onMobJoin(level, mob);
             RaidSquadService.onMobJoin(level, mob);
+            BossEnhancement.onMobJoin(mob, event.loadedFromDisk());
             if (mob instanceof Witch witch) {
                 WitchTargeting.install(witch);
             }
